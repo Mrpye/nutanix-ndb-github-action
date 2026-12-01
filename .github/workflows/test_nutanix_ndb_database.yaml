@@ -34,32 +34,33 @@ jobs:
             # Provisioning, updating, and deregistering modify NDB resources;
             # deregistration may delete them. Review payloads before use.
 
-            - name: Get a database
-              id: get
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ secrets.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  operation: 'get'
-                  database_id: ${{ vars.NDB_DATABASE_ID }}
-                  #value_type: 'id'
-                  #detailed: 'true'
-                  #load_dbserver_cluster: 'true'
-                  #time_zone: 'UTC'
-                  ignore_ssl_errors: 'true'
-              # JSON object: ${{ steps.get.outputs.result }}
-
-            # - name: Provision a database
-            #   id: provision
+            # - name: Get a database
+            #   id: get
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
-            #       operation: 'provision'
-            #       body: ${{ secrets.NDB_PROVISION_BODY }}
-            #   # Task response: ${{ steps.provision.outputs.result }}
+            #       operation: 'get'
+            #       database_id: ${{ vars.NDB_DATABASE_ID }}
+            #       #value_type: 'id'
+            #       #detailed: 'true'
+            #       #load_dbserver_cluster: 'true'
+            #       #time_zone: 'UTC'
+            #       ignore_ssl_errors: 'true'
+            #   # JSON object: ${{ steps.get.outputs.result }}
+
+            - name: Provision a database
+              id: provision
+              uses: Mrpye/nutanix-ndb-github-action@main
+              with:
+                  base_url: ${{ secrets.NDB_BASE_URL }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
+                  operation: 'provision'
+                  body: ${{ secrets.NDB_PROVISION_BODY }}
+                  ignore_ssl_errors: 'true'
+              # Task response: ${{ steps.provision.outputs.result }}
 
             # - name: Update a database
             #   id: update
