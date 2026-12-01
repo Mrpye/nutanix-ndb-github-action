@@ -114,13 +114,6 @@ module.exports = require("node:events");
 
 /***/ }),
 
-/***/ 1455:
-/***/ ((module) => {
-
-module.exports = require("node:fs/promises");
-
-/***/ }),
-
 /***/ 7067:
 /***/ ((module) => {
 
@@ -254,7 +247,7 @@ module.exports = require("util");
 
 /***/ }),
 
-/***/ 8686:
+/***/ 1805:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -266,7 +259,6 @@ module.exports = require("util");
  */
 const http = __nccwpck_require__(7067);
 const https = __nccwpck_require__(4708);
-const fs = __nccwpck_require__(1455);
 
 // Describe the supported endpoints and their operation-specific inputs.
 const operations = {
@@ -327,7 +319,7 @@ function fail(core, message) {
  * @returns {Promise<object|null>} Request options, or null after reporting an error.
  */
 async function createRequestOptions() {
-  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
+  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
   // Preserve whitespace in inputs, including credentials and lookup values.
   const input = (name) => core.getInput(name, { trimWhitespace: false });
   const username = input("username");
@@ -417,7 +409,10 @@ async function createRequestOptions() {
     const value = input(name);
     if (!value) continue;
     if (!operation.query?.includes(name)) {
-      return fail(core, `The ${name} input is not supported for this operation.`);
+      return fail(
+        core,
+        `The ${name} input is not supported for this operation.`,
+      );
     }
     if (booleanInputs.has(name) && value !== "true" && value !== "false") {
       return fail(core, `The ${name} input must be true or false.`);
@@ -494,7 +489,7 @@ async function fetchDatabases({
   operation,
   ignoreSslErrors,
 }) {
-  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
+  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
   return new Promise((resolve) => {
     let settled = false;
     const failRequest = (message) => {
@@ -578,7 +573,7 @@ async function fetchDatabases({
  * @returns {Promise<void>}
  */
 async function main() {
-  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
+  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
   try {
     if (!process.env.GITHUB_OUTPUT) {
       fail(core, "GITHUB_OUTPUT is not set.");
@@ -592,10 +587,11 @@ async function main() {
     if (result === null) return;
 
     // Keep response data in the output file rather than the workflow log.
-    const json = JSON.stringify(result);
-    const outputs =
-      options.operation === "list" ? `databases=${json}\n` : `result=${json}\n`;
-    await fs.appendFile(process.env.GITHUB_OUTPUT, outputs, "utf8");
+    core.setOutput(
+      options.operation === "list" ? "databases" : "result",
+      JSON.stringify(result),
+    );
+
     core.info("NDB response saved to the action output.");
     if (
       options.operation === "provision" ||
@@ -653,9 +649,6 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 	__nccwpck_require__.m = __webpack_modules__;
 /******/ 	
 /************************************************************************/
-/******/ 	/* webpack/runtime/asset-relocator-loader */
-/******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
-/******/ 	
 /******/ 	/* webpack/runtime/create fake namespace object */
 /******/ 	(() => {
 /******/ 		var getProto = Object.getPrototypeOf ? (obj) => (Object.getPrototypeOf(obj)) : (obj) => (obj.__proto__);
@@ -736,6 +729,10 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 		};
 /******/ 	})();
 /******/ 	
+/******/ 	/* webpack/runtime/compat */
+/******/ 	
+/******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
+/******/ 	
 /******/ 	/* webpack/runtime/require chunk loading */
 /******/ 	(() => {
 /******/ 		// no baseURI
@@ -783,7 +780,7 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 	// startup
 /******/ 	// Load entry module and return exports
 /******/ 	// This entry module is referenced by other modules so it can't be inlined
-/******/ 	var __webpack_exports__ = __nccwpck_require__(8686);
+/******/ 	var __webpack_exports__ = __nccwpck_require__(1805);
 /******/ 	module.exports = __webpack_exports__;
 /******/ 	
 /******/ })()

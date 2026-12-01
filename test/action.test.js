@@ -35,6 +35,17 @@ async function runAction(inputs, entry = action) {
   }
 }
 
+function assertOutput(output, name, value) {
+  const lines = output.split(/\r?\n/);
+  assert.equal(lines.length, 4);
+  const header = lines[0].match(/^([^<]+)<<(ghadelimiter_[\w-]+)$/);
+  assert.ok(header, `Invalid output header: ${lines[0]}`);
+  assert.equal(header[1], name);
+  assert.equal(lines[1], JSON.stringify(value));
+  assert.equal(lines[2], header[2]);
+  assert.equal(lines[3], '');
+}
+
 async function withServer(handler, callback) {
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -74,7 +85,7 @@ test('requests databases with the API prefix and all provided query parameters',
       time_zone: 'Europe/London',
     });
     assert.equal(result.code, undefined, result.stderr);
-    assert.equal(result.output, 'databases=[{"name":"database\\nname"}]\n');
+    assertOutput(result.output, 'databases', [{ name: 'database\nname' }]);
     assert.doesNotMatch(result.stdout, /database\\nname/);
   });
 });
@@ -86,7 +97,7 @@ test('leaves omitted query parameters to the server', async () => {
   }, async (baseUrl) => {
     const result = await runAction({ base_url: baseUrl });
     assert.equal(result.code, undefined, result.stderr);
-    assert.equal(result.output, 'databases=[]\n');
+    assertOutput(result.output, 'databases', []);
   });
 });
 
@@ -141,7 +152,7 @@ test('ignores self-signed certificate errors only when requested', async () => {
 
     const accepted = await runAction({ base_url: baseUrl, ignore_ssl_errors: 'true' });
     assert.equal(accepted.code, undefined, accepted.stderr);
-    assert.equal(accepted.output, 'databases=[]\n');
+    assertOutput(accepted.output, 'databases', []);
     assert.match(accepted.stdout, /::warning::SSL certificate validation is disabled/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -186,7 +197,7 @@ test('gets a database by an encoded lookup value with supported parameters', asy
       time_zone: 'UTC',
     });
     assert.equal(result.code, undefined, result.stderr);
-    assert.equal(result.output, 'result={"id":"db-id"}\n');
+    assertOutput(result.output, 'result', { id: 'db-id' });
   });
 });
 
@@ -211,7 +222,7 @@ test('sends provision and update JSON bodies with the correct methods and parame
         base_url: baseUrl, operation: item.operation, body: JSON.stringify(item.body), ...item.extra,
       });
       assert.equal(result.code, undefined, result.stderr);
-      assert.equal(result.output, 'result={"id":"response-id"}\n');
+      assertOutput(result.output, 'result', { id: 'response-id' });
     });
   }
 });
@@ -234,7 +245,7 @@ test('deregisters a database with or without optional settings', async () => {
         base_url: baseUrl, operation: 'deregister', database_id: 'db-id', ...(body ? { body } : {}),
       });
       assert.equal(result.code, undefined, result.stderr);
-      assert.equal(result.output, 'result={"workId":"task-id"}\n');
+      assertOutput(result.output, 'result', { workId: 'task-id' });
       assert.match(result.stdout, /::notice::The NDB request succeeded; the returned task may still be running/);
     });
   }
@@ -323,13 +334,27 @@ test('bundled action runs without an install step', async () => {
   const files = fs.readdirSync(dist);
   try {
     for (const file of files) fs.copyFileSync(path.join(dist, file), path.join(directory, file));
-    await withServer((request, response) => response.end('[{"name":"private-response"}]'), async (baseUrl) => {
+    await withServer((request, response) => {
+      response.end(request.url.startsWith('/databases?') ? '[{"name":"private-response"}]' : '{"id":"private-response"}');
+    }, async (baseUrl) => {
       const entry = path.join(directory, 'index.js');
       const result = await runAction({ base_url: baseUrl, value: 'private-query' }, entry);
       assert.equal(result.code, undefined, result.stderr);
-      assert.equal(result.output, 'databases=[{"name":"private-response"}]\n');
+      assertOutput(result.output, 'databases', [{ name: 'private-response' }]);
       assert.match(result.stdout, /Running NDB database list operation/);
       assert.doesNotMatch(result.stdout, /private-response|private-query/);
+
+      for (const inputs of [
+        { operation: 'get', database_id: 'id' },
+        { operation: 'provision', body: '{}' },
+        { operation: 'update', database_id: 'id', body: '{}' },
+        { operation: 'deregister', database_id: 'id' },
+      ]) {
+        const operationResult = await runAction({ base_url: baseUrl, ...inputs }, entry);
+        assert.equal(operationResult.code, undefined, operationResult.stderr);
+        assertOutput(operationResult.output, 'result', { id: 'private-response' });
+        assert.doesNotMatch(operationResult.stdout, /private-response/);
+      }
 
       const failure = await runAction({ base_url: baseUrl, detailed: 'invalid' }, entry);
       assert.equal(failure.code, 1);

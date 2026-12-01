@@ -7,7 +7,6 @@
  */
 const http = require("node:http");
 const https = require("node:https");
-const fs = require("node:fs/promises");
 
 // Describe the supported endpoints and their operation-specific inputs.
 const operations = {
@@ -158,7 +157,10 @@ async function createRequestOptions() {
     const value = input(name);
     if (!value) continue;
     if (!operation.query?.includes(name)) {
-      return fail(core, `The ${name} input is not supported for this operation.`);
+      return fail(
+        core,
+        `The ${name} input is not supported for this operation.`,
+      );
     }
     if (booleanInputs.has(name) && value !== "true" && value !== "false") {
       return fail(core, `The ${name} input must be true or false.`);
@@ -333,10 +335,11 @@ async function main() {
     if (result === null) return;
 
     // Keep response data in the output file rather than the workflow log.
-    const json = JSON.stringify(result);
-    const outputs =
-      options.operation === "list" ? `databases=${json}\n` : `result=${json}\n`;
-    await fs.appendFile(process.env.GITHUB_OUTPUT, outputs, "utf8");
+    core.setOutput(
+      options.operation === "list" ? "databases" : "result",
+      JSON.stringify(result),
+    );
+
     core.info("NDB response saved to the action output.");
     if (
       options.operation === "provision" ||
