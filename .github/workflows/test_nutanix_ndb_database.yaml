@@ -43,10 +43,11 @@ jobs:
                   password: ${{ secrets.NDB_PASSWORD }}
                   operation: 'get'
                   database_id: ${{ vars.NDB_DATABASE_ID }}
-                  value_type: 'id'
-                  detailed: 'true'
-                  load_dbserver_cluster: 'true'
-                  time_zone: 'UTC'
+                  #value_type: 'id'
+                  #detailed: 'true'
+                  #load_dbserver_cluster: 'true'
+                  #time_zone: 'UTC'
+                  ignore_ssl_errors: 'true'
               # JSON object: ${{ steps.get.outputs.result }}
 
             # - name: Provision a database
