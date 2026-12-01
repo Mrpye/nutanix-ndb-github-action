@@ -120,6 +120,12 @@ async function createRequestOptions() {
     return fail(core, "The authorization input must not contain line breaks.");
   }
 
+  // Optionally allow self-signed or otherwise untrusted TLS certificates.
+  const ignoreSslErrors = input("ignore_ssl_errors") || "false";
+  if (ignoreSslErrors !== "true" && ignoreSslErrors !== "false") {
+    return fail(core, "The ignore_ssl_errors input must be true or false.");
+  }
+
   // Select an endpoint and validate its identifier and query parameters.
   const operationName = input("operation") || "list";
   if (!Object.hasOwn(operations, operationName)) {
@@ -212,6 +218,7 @@ async function createRequestOptions() {
     method: operation.method,
     body,
     operation: operationName,
+    ignoreSslErrors: ignoreSslErrors === "true",
   };
 }
 
@@ -220,7 +227,14 @@ async function createRequestOptions() {
  * @param {object} options Validated request options.
  * @returns {Promise<object|object[]|null>} Parsed response, or null after reporting an error.
  */
-async function fetchDatabases({ url, headers, method, body, operation }) {
+async function fetchDatabases({
+  url,
+  headers,
+  method,
+  body,
+  operation,
+  ignoreSslErrors,
+}) {
   const core = await import("@actions/core");
   return new Promise((resolve) => {
     let settled = false;
@@ -230,10 +244,18 @@ async function fetchDatabases({ url, headers, method, body, operation }) {
       resolve(fail(core, message));
     };
     const transport = url.protocol === "https:" ? https : http;
+    // Only applies to HTTPS; disables certificate validation when requested.
+    const tlsOptions = {};
+    if (ignoreSslErrors && url.protocol === "https:") {
+      core.warning(
+        "SSL certificate validation is disabled by the ignore_ssl_errors input.",
+      );
+      tlsOptions.rejectUnauthorized = false;
+    }
     const signal = AbortSignal.timeout(30000);
     const request = transport.request(
       url,
-      { method, headers, signal },
+      { method, headers, signal, ...tlsOptions },
       (response) => {
         if (response.statusCode !== 200) {
           response.resume();

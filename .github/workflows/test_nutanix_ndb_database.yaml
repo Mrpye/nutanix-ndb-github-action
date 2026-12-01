@@ -1,0 +1,20 @@
+name: Nutanix NDB Database Tests
+
+on:
+    push:
+        branches:
+            - 'main'
+
+jobs:
+    list-databases:
+        runs-on: ubuntu-latest
+        name: NDB Databases Actions
+        steps:
+            - name: Get NDB Databases
+              uses: Mrpye/nutanix-ndb-github-action@main
+              with:
+                  base_url: ${{ secrets.NDB_BASE_URL }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
+                  ignore_ssl_errors: 'true'
+                  operation: 'list'

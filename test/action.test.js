@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -120,6 +121,31 @@ test('fails if the server interrupts the response', async () => {
     assert.equal((result.stdout.match(/::error::/g) || []).length, 1);
     assert.equal(result.output, '');
   });
+});
+
+test('ignores self-signed certificate errors only when requested', async () => {
+  const server = https.createServer({
+    key: fs.readFileSync(path.join(__dirname, 'fixtures', 'self-signed-key.pem')),
+    cert: fs.readFileSync(path.join(__dirname, 'fixtures', 'self-signed-cert.pem')),
+  }, (request, response) => response.end('[]'));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `https://127.0.0.1:${server.address().port}`;
+  try {
+    const rejected = await runAction({ base_url: baseUrl });
+    assert.equal(rejected.code, 1);
+    assert.match(rejected.stdout, /NDB request failed/);
+
+    const invalid = await runAction({ base_url: baseUrl, ignore_ssl_errors: 'yes' });
+    assert.equal(invalid.code, 1);
+    assert.match(invalid.stdout, /ignore_ssl_errors input must be true or false/);
+
+    const accepted = await runAction({ base_url: baseUrl, ignore_ssl_errors: 'true' });
+    assert.equal(accepted.code, undefined, accepted.stderr);
+    assert.equal(accepted.output, 'databases=[]\n');
+    assert.match(accepted.stdout, /::warning::SSL certificate validation is disabled/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('reports invalid inputs once and does not send a request', async () => {

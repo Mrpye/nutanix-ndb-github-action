@@ -42,7 +42,9 @@ For example, provision a database using a JSON payload stored in a secret:
 
 The `body` input is a JSON object following `ProvisionDatabaseModel`, `UpdateDatabaseModel`, or `DatabaseDeregisterInfo` in the Swagger, depending on the operation. Provisioning requires deployment-specific profiles and other settings; see the Swagger operation description. Payloads may contain credentials, so use secrets and HTTPS. Deregistration can delete database resources depending on the supplied settings: review them carefully before running the action.
 
-Authentication is optional because the Swagger security definitions are commented out. Supply either `username` and `password` for HTTP Basic authentication, or `authorization` for the complete Authorization header value (for example, `Bearer <token>`). Store credentials in GitHub secrets. Authenticated requests require HTTPS; TLS certificate verification remains enabled.
+Authentication is optional because the Swagger security definitions are commented out. Supply either `username` and `password` for HTTP Basic authentication, or `authorization` for the complete Authorization header value (for example, `Bearer <token>`). Store credentials in GitHub secrets. Authenticated requests require HTTPS; TLS certificate verification is enabled unless `ignore_ssl_errors` is set.
+
+Set `ignore_ssl_errors: "true"` to skip TLS certificate validation (for example, for self-signed NDB certificates). It defaults to `false`, emits a warning annotation when enabled, and weakens protection against interception, so use it only with trusted servers and networks.
 
 Optional list query inputs are `value_type`, `value`, `detailed`, `load_dbserver_cluster`, `order_by_dbserver_cluster`, `order_by_dbserver_logical_cluster`, and `time_zone`. The get operation accepts `value_type` (`id`, `name`, or `database-name`), `detailed`, `load_dbserver_cluster`, and `time_zone`. Boolean inputs accept `true` or `false`. Omitted inputs are left to the server's defaults; inputs not applicable to the selected operation are rejected.
 

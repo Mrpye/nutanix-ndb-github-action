@@ -23,6 +23,10 @@ inputs:
   authorization:
     description: Complete Authorization header value, for example Bearer followed by a token.
     required: false
+  ignore_ssl_errors:
+    description: Ignore TLS certificate validation errors for HTTPS requests (true or false). Use only with trusted servers.
+    required: false
+    default: "false"
   value_type:
     description: Filter type, such as id, name, or database-name.
     required: false
