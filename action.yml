@@ -1,0 +1,60 @@
+name: NDB databases
+description: List, provision, retrieve, update, or deregister Nutanix NDB databases.
+inputs:
+  base_url:
+    description: NDB API base URL, including any API path prefix.
+    required: true
+  operation:
+    description: One of list, provision, get, update, or deregister.
+    required: false
+    default: list
+  database_id:
+    description: Database ID or lookup value for get, update, or deregister.
+    required: false
+  body:
+    description: JSON object for provision, update, or optional deregister settings.
+    required: false
+  username:
+    description: Username for HTTP Basic authentication.
+    required: false
+  password:
+    description: Password for HTTP Basic authentication.
+    required: false
+  authorization:
+    description: Complete Authorization header value, for example Bearer followed by a token.
+    required: false
+  value_type:
+    description: Filter type, such as id, name, or database-name.
+    required: false
+  value:
+    description: Value corresponding to value_type.
+    required: false
+  detailed:
+    description: Load entities with entire details (true or false).
+    required: false
+  load_dbserver_cluster:
+    description: Load cluster information (true or false).
+    required: false
+  order_by_dbserver_cluster:
+    description: Order by database server cluster (true or false).
+    required: false
+  order_by_dbserver_logical_cluster:
+    description: Order by database server logical cluster (true or false).
+    required: false
+  time_zone:
+    description: Time zone for the response.
+    required: false
+  set_lcm_config:
+    description: Set lifecycle management configuration when updating (true or false).
+    required: false
+  unset_lcm_config:
+    description: Unset lifecycle management configuration when updating (true or false).
+    required: false
+outputs:
+  databases:
+    description: JSON array returned by the list operation.
+  result:
+    description: JSON response from provision, get, update, or deregister.
+runs:
+  using: node24
+  main: dist/index.js
