@@ -50,17 +50,17 @@ jobs:
             #       ignore_ssl_errors: 'true'
             #   # JSON object: ${{ steps.get.outputs.result }}
 
-            - name: Provision a database
-              id: provision
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ secrets.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  operation: 'provision'
-                  body: ${{ secrets.NDB_PROVISION_BODY }}
-                  ignore_ssl_errors: 'true'
-              # Task response: ${{ steps.provision.outputs.result }}
+            # - name: Provision a database
+            #   id: provision
+            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   with:
+            #       base_url: ${{ secrets.NDB_BASE_URL }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
+            #       operation: 'provision'
+            #       body: ${{ secrets.NDB_PROVISION_BODY }}
+            #       ignore_ssl_errors: 'true'
+            #   # Task response: ${{ steps.provision.outputs.result }}
 
             # - name: Update a database
             #   id: update
@@ -69,6 +69,7 @@ jobs:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
+            #       ignore_ssl_errors: 'true'
             #       operation: 'update'
             #       database_id: ${{ vars.NDB_DATABASE_ID }}
             #       body: ${{ secrets.NDB_UPDATE_BODY }}
@@ -77,18 +78,19 @@ jobs:
             #       # unset_lcm_config: 'true'
             #   # JSON object: ${{ steps.update.outputs.result }}
 
-            # - name: Deregister a database
-            #   id: deregister
-            #   uses: Mrpye/nutanix-ndb-github-action@main
-            #   with:
-            #       base_url: ${{ secrets.NDB_BASE_URL }}
-            #       username: ${{ secrets.NDB_USERNAME }}
-            #       password: ${{ secrets.NDB_PASSWORD }}
-            #       operation: 'deregister'
-            #       database_id: ${{ vars.NDB_DATABASE_ID }}
-            #       # Optional JSON settings:
-            #       # body: ${{ secrets.NDB_DEREGISTER_BODY }}
-            #   # Task response: ${{ steps.deregister.outputs.result }}
+            - name: Deregister a database
+              id: deregister
+              uses: Mrpye/nutanix-ndb-github-action@main
+              with:
+                  base_url: ${{ secrets.NDB_BASE_URL }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
+                  operation: 'deregister'
+                  database_id: ${{ vars.NDB_DATABASE_ID }}
+                  ignore_ssl_errors: 'true'
+                  # Optional JSON settings:
+                  body: ${{ secrets.NDB_DEREGISTER_BODY }}
+              # Task response: ${{ steps.deregister.outputs.result }}
 
             # Provision and deregister return task information; success does not
             # necessarily mean the task has finished. Do not print responses.
