@@ -247,6 +247,129 @@ module.exports = require("util");
 
 /***/ }),
 
+/***/ 5989:
+/***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
+
+
+
+const catalog = __nccwpck_require__(8960);
+
+function parseParameters(core, input, name) {
+  const raw = input(name);
+  if (!raw) return {};
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    core.setFailed(`Action failed with error Error: ${name} must be a JSON object.`);
+    return null;
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    core.setFailed(`Action failed with error Error: ${name} must be a JSON object.`);
+    return null;
+  }
+  return value;
+}
+
+function fail(core, message) {
+  core.setFailed(`Action failed with error Error: ${message}`);
+  return null;
+}
+
+function createCatalogRequest(core, input, url, namespace, operationName) {
+  if (!Object.hasOwn(catalog, namespace)) {
+    return fail(core, "The namespace input is not supported.");
+  }
+  if (!Object.hasOwn(catalog[namespace], operationName)) {
+    return fail(core, "The operation input is not supported for this namespace.");
+  }
+  const operation = catalog[namespace][operationName];
+  const pathParams = parseParameters(core, input, "path_parameters");
+  if (!pathParams) return null;
+  const queryParams = parseParameters(core, input, "query_parameters");
+  if (!queryParams) return null;
+
+  for (const [location, values] of [["path", pathParams], ["query", queryParams]]) {
+    const supported = operation.parameters.filter((parameter) => parameter.in === location);
+    for (const name of Object.keys(values)) {
+      if (!supported.some((parameter) => parameter.name === name)) {
+        return fail(core, `The ${name} ${location} parameter is not supported for this operation.`);
+      }
+    }
+    for (const parameter of supported) {
+      if (!Object.hasOwn(values, parameter.name)) {
+        if (parameter.required) {
+          return fail(core, `The ${parameter.name} ${location} parameter is required.`);
+        }
+        continue;
+      }
+      const value = values[parameter.name];
+      if (
+        typeof value !== parameter.type ||
+        (parameter.type === "string" && parameter.minLength && value.length < parameter.minLength) ||
+        (parameter.enum && !parameter.enum.includes(value)) ||
+        (location === "path" && (value === "" || value === "." || value === ".."))
+      ) {
+        return fail(core, `The ${parameter.name} ${location} parameter is invalid.`);
+      }
+    }
+  }
+
+  let path = operation.path;
+  for (const [name, value] of Object.entries(pathParams)) {
+    path = path.replace(`{${name}}`, encodeURIComponent(value));
+  }
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
+  for (const [name, value] of Object.entries(queryParams)) {
+    url.searchParams.set(name, String(value));
+  }
+
+  const clientTz = input("client_tz");
+  if (clientTz && !operation.parameters.some((p) => p.in === "header" && p.name === "client_tz")) {
+    return fail(core, "The client_tz input is not supported for this operation.");
+  }
+  if (/[\r\n]/.test(clientTz)) {
+    return fail(core, "The client_tz input must not contain line breaks.");
+  }
+  const rawBody = input("body");
+  if (operation.body?.required && !rawBody.trim()) {
+    return fail(core, "A JSON body is required for this operation.");
+  }
+  if (!operation.body && rawBody) {
+    return fail(core, "The body input is not supported for this operation.");
+  }
+  let body;
+  if (rawBody) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      return fail(core, "The body input must be valid JSON.");
+    }
+    if (
+      (parsed === null && !operation.body.nullable) ||
+      (parsed !== null && operation.body.type === "object" &&
+        (typeof parsed !== "object" || Array.isArray(parsed))) ||
+      (parsed !== null && operation.body.type === "array" && !Array.isArray(parsed))
+    ) {
+      return fail(core, "The body input does not match the operation's JSON type.");
+    }
+    body = JSON.stringify(parsed);
+  }
+  return {
+    method: operation.method,
+    body,
+    clientTz,
+    responseType: operation.response,
+    returnsTask: operation.returnsTask === true,
+  };
+}
+
+module.exports = { catalog, createCatalogRequest };
+
+
+/***/ }),
+
 /***/ 8686:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
@@ -259,6 +382,7 @@ module.exports = require("util");
  */
 const http = __nccwpck_require__(7067);
 const https = __nccwpck_require__(4708);
+const { catalog, createCatalogRequest } = __nccwpck_require__(5989);
 
 // Describe the supported endpoints and their operation-specific inputs.
 const operations = {
@@ -300,10 +424,6 @@ const operations = {
       "load_metrics",
       "time_zone",
     ],
-  },
-  dbservers_validate_name: {
-    method: "GET",
-    path: "/dbservers/validate-name",
   },
   dbservers_provision: {
     method: "POST",
@@ -377,6 +497,21 @@ function fail(core, message) {
   return null;
 }
 
+function createHeaders(core, body, authorization, username, password) {
+  const headers = { Accept: "application/json" };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    headers["Content-Length"] = Buffer.byteLength(body);
+  }
+  if (authorization) {
+    headers.Authorization = authorization;
+  } else if (username) {
+    headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+    core.setSecret(headers.Authorization);
+  }
+  return headers;
+}
+
 /**
  * Read and validate action inputs, then construct the NDB request.
  * @returns {Promise<object|null>} Request options, or null after reporting an error.
@@ -443,8 +578,8 @@ async function createRequestOptions() {
   // Select an endpoint and validate its identifier and query parameters.
   const namespaceInput = input("namespace");
   const namespace = namespaceInput || "database";
-  if (!["database", "dbserver"].includes(namespace)) {
-    return fail(core, "The namespace input must be database or dbserver.");
+  if (!Object.hasOwn(catalog, namespace)) {
+    return fail(core, "The namespace input is not supported.");
   }
   const requestedOperation = input("operation") || "list";
   if (namespaceInput === "database" && requestedOperation.startsWith("dbservers_")) {
@@ -454,6 +589,35 @@ async function createRequestOptions() {
     namespace === "dbserver" && !requestedOperation.startsWith("dbservers_")
       ? `dbservers_${requestedOperation}`
       : requestedOperation;
+  const legacyOperation =
+    (namespace === "database" || namespace === "dbserver") &&
+    Object.hasOwn(operations, operationName);
+  if (!legacyOperation) {
+    for (const name of ["database_id", "dbserver_id", ...queryInputs]) {
+      if (input(name)) {
+        return fail(core, `The ${name} input is not supported for this operation; use path_parameters or query_parameters.`);
+      }
+    }
+    const request = createCatalogRequest(core, input, url, namespace, requestedOperation);
+    if (!request) return null;
+    const headers = createHeaders(core, request.body, authorization, username, password);
+    if (request.clientTz) headers.client_tz = request.clientTz;
+    return {
+      url,
+      headers,
+      method: request.method,
+      body: request.body,
+      operation: requestedOperation,
+      namespace,
+      generic: true,
+      responseType: request.responseType,
+      returnsTask: request.returnsTask,
+      ignoreSslErrors: ignoreSslErrors === "true",
+    };
+  }
+  for (const name of ["path_parameters", "query_parameters", "client_tz"]) {
+    if (input(name)) return fail(core, `The ${name} input is not supported for this operation.`);
+  }
   if (!Object.hasOwn(operations, operationName)) {
     return fail(
       core,
@@ -485,18 +649,6 @@ async function createRequestOptions() {
     return fail(
       core,
       "The dbserver_id input is not supported for this operation.",
-    );
-  }
-  const dbserverName = input("dbserver_name");
-  if (operationName === "dbservers_validate_name") {
-    if (!dbserverName.trim()) {
-      return fail(core, "The dbserver_name input is required for this operation.");
-    }
-    url.searchParams.set("name", dbserverName);
-  } else if (dbserverName) {
-    return fail(
-      core,
-      "The dbserver_name input is not supported for this operation.",
     );
   }
   const suffix = operation.id
@@ -570,19 +722,7 @@ async function createRequestOptions() {
   }
 
   // Build headers after validation and mask the derived Basic credential too.
-  const headers = { Accept: "application/json" };
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    headers["Content-Length"] = Buffer.byteLength(body);
-  }
-  if (authorization) {
-    headers.Authorization = authorization;
-  } else if (username) {
-    headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
-  }
-  if (headers.Authorization && headers.Authorization !== authorization) {
-    core.setSecret(headers.Authorization);
-  }
+  const headers = createHeaders(core, body, authorization, username, password);
   return {
     url,
     headers,
@@ -605,6 +745,8 @@ async function fetchDatabases({
   body,
   operation,
   ignoreSslErrors,
+  generic,
+  responseType,
 }) {
   const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
   return new Promise((resolve) => {
@@ -628,7 +770,9 @@ async function fetchDatabases({
       url,
       { method, headers, signal, ...tlsOptions },
       (response) => {
-        if (response.statusCode !== 200) {
+        if (generic
+          ? response.statusCode < 200 || response.statusCode >= 300
+          : response.statusCode !== 200) {
           response.resume();
           failRequest(`NDB returned HTTP ${response.statusCode}.`);
           return;
@@ -647,6 +791,37 @@ async function fetchDatabases({
           ),
         );
         response.on("end", () => {
+          if (generic) {
+            const text = Buffer.concat(chunks).toString("utf8");
+            let value;
+            if (!text && responseType === "any") {
+              value = "";
+            } else {
+              try {
+                value = JSON.parse(text);
+              } catch {
+                const contentType = response.headers["content-type"] || "";
+                if (responseType !== "any" || /(?:application\/json|\+json)(?:\s*;|$)/i.test(contentType)) {
+                  failRequest("NDB returned invalid JSON.");
+                  return;
+                }
+                value = text;
+              }
+            }
+            if (
+              (responseType === "array" && !Array.isArray(value)) ||
+              (responseType === "object" &&
+                (!value || typeof value !== "object" || Array.isArray(value)))
+            ) {
+              failRequest(`NDB returned JSON that is not ${responseType === "array" ? "an array" : "an object"}.`);
+              return;
+            }
+            if (!settled) {
+              settled = true;
+              resolve({ value });
+            }
+            return;
+          }
           let databases;
           try {
             databases = JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -706,7 +881,7 @@ async function main() {
     core.debug("Validating NDB action inputs.");
     const options = await createRequestOptions();
     if (!options) return;
-    const resource = options.operation.startsWith("dbservers_")
+    const resource = options.generic ? options.namespace : options.operation.startsWith("dbservers_")
       ? "database server"
       : "database";
     core.info(`Running NDB ${resource} ${options.operation} operation.`);
@@ -715,20 +890,22 @@ async function main() {
 
     // Keep response data in the output file rather than the workflow log.
     core.setOutput(
-      options.operation === "list" ? "databases" : "result",
-      JSON.stringify(result),
+      !options.generic && options.operation === "list" ? "databases" : "result",
+      JSON.stringify(options.generic ? result.value : result),
     );
 
     core.info("NDB response saved to the action output.");
     if (
-      options.operation === "provision" ||
-      options.operation === "deregister" ||
-      [
-        "dbservers_provision",
-        "dbservers_register",
-        "dbservers_deregister",
-        "dbservers_patch",
-      ].includes(options.operation)
+      options.returnsTask ||
+      (!options.generic &&
+        (options.operation === "provision" ||
+          options.operation === "deregister" ||
+          [
+            "dbservers_provision",
+            "dbservers_register",
+            "dbservers_deregister",
+            "dbservers_patch",
+          ].includes(options.operation)))
     ) {
       core.notice(
         "The NDB request succeeded; the returned task may still be running.",
@@ -743,6 +920,13 @@ if (require.main === require.cache[eval('__filename')]) main();
 
 module.exports = { createRequestOptions, fetchDatabases };
 
+
+/***/ }),
+
+/***/ 8960:
+/***/ ((module) => {
+
+module.exports = /*#__PURE__*/JSON.parse('{"log":{"create":{"path":"/logs","method":"POST","operationId":"write_log","parameters":[],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"list":{"path":"/logs","method":"GET","operationId":"read_logs","parameters":[{"name":"date","in":"query","required":false,"type":"string"}],"body":null,"response":"array"}},"alert":{"list":{"path":"/alerts","method":"GET","operationId":"get_all_alerts","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"resolved","in":"query","required":false,"type":"string"},{"name":"timeInterval","in":"query","required":false,"type":"string"},{"name":"summary","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"update_bulk":{"path":"/alerts","method":"PUT","operationId":"update_alerts_bulk","parameters":[],"body":{"required":false,"type":"array","nullable":false},"response":"array"},"get":{"path":"/alerts/{alertId}","method":"GET","operationId":"get_alert_by_id","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"alertId","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/alerts/{alertId}","method":"PUT","operationId":"update_alert","parameters":[{"name":"alertId","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object"},"list_policies":{"path":"/alerts/policy","method":"GET","operationId":"get_all_alert_policies","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"}],"body":null,"response":"array"},"get_policy_by_name":{"path":"/alerts/policy/name/{alertPolicyName}","method":"GET","operationId":"get_alert_policy_by_name","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"alertPolicyName","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"get_policy":{"path":"/alerts/policy/{alertPolicyId}","method":"GET","operationId":"get_alert_policy_by_id","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"alertPolicyId","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update_policy":{"path":"/alerts/policy/{alertPolicyId}","method":"PUT","operationId":"update_alert_policy","parameters":[{"name":"alertPolicyId","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object"},"get_purge_interval":{"path":"/alerts/purgeInterval","method":"GET","operationId":"get_purge_policy","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"}],"body":null,"response":"object"},"update_purge_interval":{"path":"/alerts/purgeInterval","method":"PUT","operationId":"update_purge_policy","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object"}},"clone":{"list":{"path":"/clones","method":"GET","operationId":"get_all_clones","parameters":[{"name":"value_type","in":"query","required":false,"type":"string"},{"name":"value","in":"query","required":false,"type":"string"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"any_status","in":"query","required":false,"type":"boolean"},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"order_by_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"order_by_dbserver_logical_cluster","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"get":{"path":"/clones/{clone_id}","method":"GET","operationId":"get_clone","parameters":[{"name":"clone_id","in":"path","required":true,"type":"string"},{"name":"value_type","in":"query","required":false,"type":"string","enum":["id","name","database-name"]},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"any_status","in":"query","required":false,"type":"boolean"},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"deregister":{"path":"/clones/{clone_id}","method":"DELETE","operationId":"deregister_clone","parameters":[{"name":"clone_id","in":"path","required":true,"type":"string"},{"name":"delete_tm","in":"query","required":false,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"update":{"path":"/clones/{clone_id}","method":"PATCH","operationId":"update_clone","parameters":[{"name":"clone_id","in":"path","required":true,"type":"string"},{"name":"set_lcm_config","in":"query","required":false,"type":"boolean"},{"name":"unset_lcm_config","in":"query","required":false,"type":"boolean"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"refresh":{"path":"/clones/{clone_id}/refresh","method":"POST","operationId":"push_refresh_clone_work","parameters":[{"name":"clone_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"refresh_input_file":{"path":"/clones/refresh/{database_engine}/input-file","method":"GET","operationId":"get_input_file_for_clone_refresh_operation","parameters":[{"name":"database_engine","in":"path","required":true,"type":"string","enum":["oracle_database","postgres_database","sqlserver_database","mariadb_database","mysql_database","saphana_database","mongodb_database"]}],"body":null,"response":"object"}},"cluster":{"list":{"path":"/clusters","method":"GET","operationId":"get_all_clusters","parameters":[{"name":"include_management_server_info","in":"query","required":false,"type":"boolean"}],"body":null,"response":"array"},"get":{"path":"/clusters/{cluster_id}","method":"GET","operationId":"get_cluster","parameters":[{"name":"cluster_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/clusters/{cluster_id}","method":"PUT","operationId":"update_cluster","parameters":[{"name":"cluster_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"any"},"delete":{"path":"/clusters/{cluster_id}","method":"DELETE","operationId":"delete_cluster","parameters":[{"name":"cluster_id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"},"get_by_name":{"path":"/clusters/name/{cluster_name}","method":"GET","operationId":"get_cluster_by_name","parameters":[{"name":"cluster_name","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"supported_clouds":{"path":"/clusters/supported-clouds","method":"GET","operationId":"get_all_supported_cloud_types","parameters":[],"body":null,"response":"array"}},"database":{"list":{"path":"/databases","method":"GET","operationId":"get_all_databases","parameters":[{"name":"value_type","in":"query","required":false,"type":"string"},{"name":"value","in":"query","required":false,"type":"string"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"order_by_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"order_by_dbserver_logical_cluster","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"provision":{"path":"/databases/provision","method":"POST","operationId":"push_provision_work","parameters":[],"body":{"required":true,"type":"object","nullable":false},"response":"object","returnsTask":true},"register":{"path":"/databases/register","method":"POST","operationId":"push_register_database","parameters":[],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"get":{"path":"/databases/{database_id}","method":"GET","operationId":"get_database","parameters":[{"name":"database_id","in":"path","required":true,"type":"string"},{"name":"value_type","in":"query","required":false,"type":"string","enum":["id","name","database-name"]},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"deregister":{"path":"/databases/{database_id}","method":"DELETE","operationId":"deregister_database","parameters":[{"name":"database_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"update":{"path":"/databases/{database_id}","method":"PATCH","operationId":"update_database","parameters":[{"name":"database_id","in":"path","required":true,"type":"string"},{"name":"set_lcm_config","in":"query","required":false,"type":"boolean"},{"name":"unset_lcm_config","in":"query","required":false,"type":"boolean"}],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"restore":{"path":"/databases/{database_id}/restore","method":"POST","operationId":"push_restore_database","parameters":[{"name":"database_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"provision_input_file":{"path":"/app_types/{database_engine}/provision/input-file","method":"GET","operationId":"get_input_file_for_provision_application","parameters":[{"name":"database_engine","in":"path","required":true,"type":"string","enum":["oracle_database","postgres_database","sqlserver_database","mariadb_database","mysql_database","saphana_database","mongodb_database"]},{"name":"category","in":"query","required":true,"type":"string","enum":["db_server;database"]}],"body":null,"response":"object"},"register_input_file":{"path":"/app_types/{database_engine}/register/input-file","method":"GET","operationId":"get_input_file_for_add_application","parameters":[{"name":"database_engine","in":"path","required":true,"type":"string","enum":["oracle_database","postgres_database","sqlserver_database","mariadb_database","mysql_database","saphana_database","mongodb_database"]},{"name":"category","in":"query","required":true,"type":"string","enum":["db_server;database"]},{"name":"entity_type","in":"query","required":false,"type":"string"}],"body":null,"response":"object"}},"dbserver":{"list":{"path":"/dbservers","method":"GET","operationId":"get_all_db_servers","parameters":[{"name":"value_type","in":"query","required":false,"type":"string"},{"name":"value","in":"query","required":false,"type":"string"},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"load_databases","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"load_metrics","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"provision":{"path":"/dbservers/provision","method":"POST","operationId":"provision_db_server","parameters":[],"body":{"required":true,"type":"object","nullable":false},"response":"object","returnsTask":true},"register":{"path":"/dbservers/register","method":"POST","operationId":"register_db_server","parameters":[],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true},"get":{"path":"/dbservers/{dbserver_id}","method":"GET","operationId":"get_db_server","parameters":[{"name":"dbserver_id","in":"path","required":true,"type":"string"},{"name":"value_type","in":"query","required":false,"type":"string","enum":["id","ip","name","vm-cluster-name","vm-cluster-uuid","dbserver-cluster-id","nx-cluster-id","fqdn"]},{"name":"load_dbserver_cluster","in":"query","required":false,"type":"boolean"},{"name":"load_databases","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"load_metrics","in":"query","required":false,"type":"boolean"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"curator","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/dbservers/{dbserver_id}","method":"PUT","operationId":"update_database_server","parameters":[{"name":"dbserver_id","in":"path","required":true,"type":"string"},{"name":"set_lcm_config","in":"query","required":false,"type":"boolean"},{"name":"unset_lcm_config","in":"query","required":false,"type":"boolean"}],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"deregister":{"path":"/dbservers/{dbserver_id}","method":"DELETE","operationId":"deregister_host","parameters":[{"name":"dbserver_id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object","returnsTask":true},"patch":{"path":"/dbservers/{dbserver_id}/patch","method":"POST","operationId":"patch_db_server","parameters":[{"name":"dbserver_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true}},"dbserver_cluster":{"list":{"path":"/dpcs","method":"GET","operationId":"get_all_db_server_clusters","parameters":[{"name":"value_type","in":"query","required":false,"type":"string","enum":["id"]},{"name":"value","in":"query","required":false,"type":"string"},{"name":"load_databases","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"load_metrics","in":"query","required":false,"type":"boolean"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"any_status","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"provision":{"path":"/dpcs/provision","method":"POST","operationId":"provision_db_server_cluster","parameters":[],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true},"register":{"path":"/dpcs/register","method":"POST","operationId":"register_db_server_cluster","parameters":[],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true},"get":{"path":"/dpcs/{dbserver_cluster_id}","method":"GET","operationId":"get_db_server_cluster","parameters":[{"name":"dbserver_cluster_id","in":"path","required":true,"type":"string"},{"name":"value_type","in":"query","required":false,"type":"string","enum":["id"]},{"name":"load_databases","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"load_metrics","in":"query","required":false,"type":"boolean"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"any_status","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/dpcs/{dbserver_cluster_id}","method":"PUT","operationId":"update_db_server_cluster_partially","parameters":[{"name":"dbserver_cluster_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"deregister":{"path":"/dpcs/{dbserver_cluster_id}","method":"DELETE","operationId":"deregister_db_server_cluster","parameters":[{"name":"dbserver_cluster_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"patch":{"path":"/dpcs/{dbserver_cluster_id}/patch","method":"POST","operationId":"patch_db_server_cluster","parameters":[{"name":"dbserver_cluster_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true}},"operation":{"list":{"path":"/operations","method":"GET","operationId":"get_all_operations","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"days","in":"query","required":false,"type":"string"},{"name":"sysOps","in":"query","required":false,"type":"string"},{"name":"scheduledOps","in":"query","required":false,"type":"string"},{"name":"internalOps","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"short_info":{"path":"/operations/short-info","method":"GET","operationId":"get_era_operations_short_info","parameters":[{"name":"dbserver_id","in":"query","required":false,"type":"string"},{"name":"era_server","in":"query","required":false,"type":"boolean"},{"name":"ip","in":"query","required":false,"type":"string"},{"name":"client_id","in":"query","required":false,"type":"string"},{"name":"status","in":"query","required":false,"type":"string"},{"name":"type","in":"query","required":false,"type":"string"},{"name":"hide_subops","in":"query","required":false,"type":"boolean"},{"name":"system_triggered","in":"query","required":false,"type":"boolean"},{"name":"user_triggered","in":"query","required":false,"type":"boolean"},{"name":"scheduled","in":"query","required":false,"type":"boolean"},{"name":"date_submitted","in":"query","required":false,"type":"string"},{"name":"from_time","in":"query","required":false,"type":"string"},{"name":"to_time","in":"query","required":false,"type":"string"},{"name":"days","in":"query","required":false,"type":"string"},{"name":"entity_id","in":"query","required":false,"type":"string"},{"name":"entity_name","in":"query","required":false,"type":"string"},{"name":"entity_type","in":"query","required":false,"type":"string"},{"name":"time_zone","in":"query","required":false,"type":"string"},{"name":"descending","in":"query","required":false,"type":"boolean"},{"name":"operation_id","in":"query","required":false,"type":"string"},{"name":"timestamp","in":"query","required":false,"type":"string"},{"name":"limit","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"get":{"path":"/operations/{operation_id}","method":"GET","operationId":"get_operation_definition","parameters":[{"name":"operation_id","in":"path","required":true,"type":"string"},{"name":"display","in":"query","required":false,"type":"string"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"}},"profile":{"list":{"path":"/profiles","method":"GET","operationId":"get_all_profiles","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"engine","in":"query","required":false,"type":"string","enum":["oracle_database","postgres_database","sqlserver_database","mariadb_database","mysql_database","saphana_database","mongodb_database"]},{"name":"type","in":"query","required":false,"type":"string","enum":["Software","Compute","Network","Database_Parameter"]},{"name":"id","in":"query","required":false,"type":"string"},{"name":"name","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"create":{"path":"/profiles","method":"POST","operationId":"create_profile","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true},"update":{"path":"/profiles/{profile_id}","method":"PUT","operationId":"update_profile","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"delete":{"path":"/profiles/{profile_id}","method":"DELETE","operationId":"delete_profile","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"},"create_version":{"path":"/profiles/{profile_id}/versions","method":"POST","operationId":"create_profile_version","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object","returnsTask":true},"get_version":{"path":"/profiles/{profile_id}/versions/{version_id}","method":"GET","operationId":"get_profile_version","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"},{"name":"version_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update_version":{"path":"/profiles/{profile_id}/versions/{version_id}","method":"PUT","operationId":"update_profile_version","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"},{"name":"version_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"delete_version":{"path":"/profiles/{profile_id}/versions/{version_id}","method":"DELETE","operationId":"delete_profile_version","parameters":[{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"},{"name":"version_id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"},"latest_version":{"path":"/profiles/{profile_id}/versions/latest","method":"GET","operationId":"get_latest_profile_version","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"authorization","in":"header","required":false,"type":"string"},{"name":"profile_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"input_file":{"path":"/profiles/input-file","method":"GET","operationId":"get_input_file","parameters":[{"name":"type","in":"query","required":false,"type":"string","enum":["Software","Compute","Network","Database_Parameter"]},{"name":"engine","in":"query","required":false,"type":"string"},{"name":"topology","in":"query","required":false,"type":"string"},{"name":"db_version","in":"query","required":false,"type":"string"},{"name":"id","in":"query","required":false,"type":"string"},{"name":"name","in":"query","required":false,"type":"string"}],"body":null,"response":"object"}},"network":{"list":{"path":"/resources/networks","method":"GET","operationId":"get_vlans","parameters":[{"name":"id","in":"query","required":false,"type":"string"},{"name":"name","in":"query","required":false,"type":"string"},{"name":"detailed","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"create":{"path":"/resources/networks","method":"POST","operationId":"add_vlan","parameters":[],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"validate_gateway":{"path":"/resources/networks/validate-gateway","method":"GET","operationId":"validate_gateway_ip","parameters":[{"name":"gateway_ip","in":"query","required":false,"type":"string"}],"body":null,"response":"any"},"update":{"path":"/resources/networks/{vlan_id}","method":"PUT","operationId":"update_vlan","parameters":[{"name":"vlan_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"delete":{"path":"/resources/networks/{vlan_id}","method":"DELETE","operationId":"delete_vlan","parameters":[{"name":"vlan_id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"},"add_ip_pool":{"path":"/resources/networks/{vlan_id}/ip-pool","method":"POST","operationId":"add_ip_address_pools","parameters":[{"name":"vlan_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"object"},"remove_ip_pool":{"path":"/resources/networks/{vlan_id}/ip-pool","method":"DELETE","operationId":"remove_ip_address_pools","parameters":[{"name":"vlan_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":true},"response":"any"}},"sla":{"list":{"path":"/slas","method":"GET","operationId":"get_all_slas","parameters":[],"body":null,"response":"array"},"create":{"path":"/slas","method":"POST","operationId":"create_sla","parameters":[],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"get_by_name":{"path":"/slas/name/{sla_name}","method":"GET","operationId":"get_slaby_name","parameters":[{"name":"sla_name","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"get":{"path":"/slas/{sla_id}","method":"GET","operationId":"get_sla","parameters":[{"name":"sla_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/slas/{sla_id}","method":"PUT","operationId":"update_sla","parameters":[{"name":"sla_id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"delete":{"path":"/slas/{sla_id}","method":"DELETE","operationId":"delete_sla_template","parameters":[{"name":"sla_id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"}},"tag":{"list":{"path":"/tags","method":"GET","operationId":"get_tags","parameters":[{"name":"client_tz","in":"header","required":false,"type":"string"},{"name":"entityType","in":"query","required":false,"type":"string","enum":["DATABASE","TIME_MACHINE","CLONE","DATABASE_SERVER"]},{"name":"id","in":"query","required":false,"type":"string"},{"name":"name","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"create":{"path":"/tags","method":"POST","operationId":"create_tag","parameters":[],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"update":{"path":"/tags/{id}","method":"PUT","operationId":"update_tag","parameters":[{"name":"id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"delete":{"path":"/tags/{id}","method":"DELETE","operationId":"delete_tag","parameters":[{"name":"id","in":"path","required":true,"type":"string"}],"body":null,"response":"any"}},"time_machine":{"list":{"path":"/tms","method":"GET","operationId":"get_all_time_machines","parameters":[{"name":"value_type","in":"query","required":false,"type":"string"},{"name":"value","in":"query","required":false,"type":"string"},{"name":"load_database","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"clone_tms","in":"query","required":false,"type":"boolean"},{"name":"database_tms","in":"query","required":false,"type":"boolean"},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"get":{"path":"/tms/{timemachine_id}","method":"GET","operationId":"get_time_machines","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"},{"name":"value_type","in":"query","required":false,"type":"string","enum":["id","name"]},{"name":"detailed","in":"query","required":false,"type":"boolean"},{"name":"load_database","in":"query","required":false,"type":"boolean"},{"name":"load_clones","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"delete":{"path":"/tms/{timemachine_id}","method":"DELETE","operationId":"delete_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object"},"update":{"path":"/tms/{timemachine_id}","method":"PATCH","operationId":"update_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object"},"create_snapshot":{"path":"/tms/{timemachine_id}/snapshots","method":"POST","operationId":"push_snapshot_work","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"log_catchup":{"path":"/tms/{timemachine_id}/log-catchups","method":"POST","operationId":"push_log_catchup_work","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object","returnsTask":true},"capability":{"path":"/tms/{timemachine_id}/capability","method":"GET","operationId":"get_time_machine_capability","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"},{"name":"time_zone","in":"query","required":false,"type":"string"},{"name":"type","in":"query","required":false,"type":"string"},{"name":"load_db_logs","in":"query","required":false,"type":"string"},{"name":"load_snapshots","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"pause":{"path":"/tms/{timemachine_id}/pause","method":"PATCH","operationId":"pause_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"resume":{"path":"/tms/{timemachine_id}/resume","method":"PATCH","operationId":"resume_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":false,"type":"object","nullable":false},"response":"object","returnsTask":true},"list_clones":{"path":"/tms/{timemachine_id}/clones","method":"GET","operationId":"get_clones_for_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":null,"response":"array"},"create_clone":{"path":"/tms/{timemachine_id}/clones","method":"POST","operationId":"push_clone_work","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"}],"body":{"required":true,"type":"object","nullable":false},"response":"object","returnsTask":true},"clone_input_file":{"path":"/tms/{timemachine_id}/clones/input-file","method":"GET","operationId":"get_input_file_for_clone_operation","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"},{"name":"category","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"clone_input_file_by_name":{"path":"/tms/name/{timemachine_name}/clones/input-file","method":"GET","operationId":"get_input_file_for_clone_operation_by_tm_name","parameters":[{"name":"timemachine_name","in":"path","required":true,"type":"string"},{"name":"category","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"candidate_dbservers":{"path":"/tms/{timemachine_id}/candidate-dbservers","method":"GET","operationId":"get_candidate_dbservers_for_time_machine","parameters":[{"name":"timemachine_id","in":"path","required":true,"type":"string"},{"name":"usable","in":"query","required":false,"type":"boolean"}],"body":null,"response":"array"}},"snapshot":{"list":{"path":"/snapshots","method":"GET","operationId":"get_all_snapshots","parameters":[{"name":"value_type","in":"query","required":false,"type":"string"},{"name":"value","in":"query","required":false,"type":"string"},{"name":"database_ids","in":"query","required":false,"type":"string"},{"name":"all","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"array"},"get":{"path":"/snapshots/{snapshot_id}","method":"GET","operationId":"get_snapshot","parameters":[{"name":"snapshot_id","in":"path","required":true,"type":"string"},{"name":"load_replicated_child_snapshots","in":"query","required":false,"type":"boolean"},{"name":"time_zone","in":"query","required":false,"type":"string"}],"body":null,"response":"object"},"delete":{"path":"/snapshots/{snapshot_id}","method":"DELETE","operationId":"delete_snapshot","parameters":[{"name":"snapshot_id","in":"path","required":true,"type":"string"}],"body":null,"response":"object","returnsTask":true},"files":{"path":"/snapshots/{snapshot_id}/files","method":"GET","operationId":"get_snapshot_files","parameters":[{"name":"snapshot_id","in":"path","required":true,"type":"string"}],"body":null,"response":"array"}}}');
 
 /***/ })
 

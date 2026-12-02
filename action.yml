@@ -1,14 +1,14 @@
-name: NDB databases and database servers
-description: Manage Nutanix NDB databases and database servers.
+name: NDB API
+description: Manage Nutanix NDB resources.
 inputs:
   base_url:
     description: NDB API base URL, including any API path prefix.
     required: true
   namespace:
-    description: Resource namespace, database or dbserver; defaults to database.
+    description: Resource namespace, such as database, dbserver, clone, or profile; defaults to database.
     required: false
   operation:
-    description: Operation within the namespace, such as list, get, provision, update, deregister, register, patch, or validate_name.
+    description: Operation within the namespace; see operations.json for the complete list.
     required: false
     default: list
   database_id:
@@ -17,11 +17,17 @@ inputs:
   dbserver_id:
     description: Database server ID or lookup value for dbserver get, update, deregister, or patch.
     required: false
-  dbserver_name:
-    description: Database server name to check with dbserver validate_name.
+  path_parameters:
+    description: JSON object containing Swagger path parameters for catalog operations.
+    required: false
+  query_parameters:
+    description: JSON object containing Swagger query parameters for catalog operations.
+    required: false
+  client_tz:
+    description: Optional client_tz header for catalog operations that support it.
     required: false
   body:
-    description: JSON object for operations accepting a request body; dbserver register and patch also accept null.
+    description: JSON request body for operations that accept one.
     required: false
   username:
     description: Username for HTTP Basic authentication.
@@ -79,7 +85,7 @@ outputs:
   databases:
     description: JSON array returned by the database list operation.
   result:
-    description: JSON response from all operations other than database list.
+    description: JSON-encoded response from all operations other than database list.
 runs:
   using: node20
   main: dist/index.js

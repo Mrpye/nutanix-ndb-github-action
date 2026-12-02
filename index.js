@@ -7,6 +7,7 @@
  */
 const http = require("node:http");
 const https = require("node:https");
+const { catalog, createCatalogRequest } = require("./catalog-request");
 
 // Describe the supported endpoints and their operation-specific inputs.
 const operations = {
@@ -48,10 +49,6 @@ const operations = {
       "load_metrics",
       "time_zone",
     ],
-  },
-  dbservers_validate_name: {
-    method: "GET",
-    path: "/dbservers/validate-name",
   },
   dbservers_provision: {
     method: "POST",
@@ -125,6 +122,21 @@ function fail(core, message) {
   return null;
 }
 
+function createHeaders(core, body, authorization, username, password) {
+  const headers = { Accept: "application/json" };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    headers["Content-Length"] = Buffer.byteLength(body);
+  }
+  if (authorization) {
+    headers.Authorization = authorization;
+  } else if (username) {
+    headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+    core.setSecret(headers.Authorization);
+  }
+  return headers;
+}
+
 /**
  * Read and validate action inputs, then construct the NDB request.
  * @returns {Promise<object|null>} Request options, or null after reporting an error.
@@ -191,8 +203,8 @@ async function createRequestOptions() {
   // Select an endpoint and validate its identifier and query parameters.
   const namespaceInput = input("namespace");
   const namespace = namespaceInput || "database";
-  if (!["database", "dbserver"].includes(namespace)) {
-    return fail(core, "The namespace input must be database or dbserver.");
+  if (!Object.hasOwn(catalog, namespace)) {
+    return fail(core, "The namespace input is not supported.");
   }
   const requestedOperation = input("operation") || "list";
   if (namespaceInput === "database" && requestedOperation.startsWith("dbservers_")) {
@@ -202,6 +214,35 @@ async function createRequestOptions() {
     namespace === "dbserver" && !requestedOperation.startsWith("dbservers_")
       ? `dbservers_${requestedOperation}`
       : requestedOperation;
+  const legacyOperation =
+    (namespace === "database" || namespace === "dbserver") &&
+    Object.hasOwn(operations, operationName);
+  if (!legacyOperation) {
+    for (const name of ["database_id", "dbserver_id", ...queryInputs]) {
+      if (input(name)) {
+        return fail(core, `The ${name} input is not supported for this operation; use path_parameters or query_parameters.`);
+      }
+    }
+    const request = createCatalogRequest(core, input, url, namespace, requestedOperation);
+    if (!request) return null;
+    const headers = createHeaders(core, request.body, authorization, username, password);
+    if (request.clientTz) headers.client_tz = request.clientTz;
+    return {
+      url,
+      headers,
+      method: request.method,
+      body: request.body,
+      operation: requestedOperation,
+      namespace,
+      generic: true,
+      responseType: request.responseType,
+      returnsTask: request.returnsTask,
+      ignoreSslErrors: ignoreSslErrors === "true",
+    };
+  }
+  for (const name of ["path_parameters", "query_parameters", "client_tz"]) {
+    if (input(name)) return fail(core, `The ${name} input is not supported for this operation.`);
+  }
   if (!Object.hasOwn(operations, operationName)) {
     return fail(
       core,
@@ -233,18 +274,6 @@ async function createRequestOptions() {
     return fail(
       core,
       "The dbserver_id input is not supported for this operation.",
-    );
-  }
-  const dbserverName = input("dbserver_name");
-  if (operationName === "dbservers_validate_name") {
-    if (!dbserverName.trim()) {
-      return fail(core, "The dbserver_name input is required for this operation.");
-    }
-    url.searchParams.set("name", dbserverName);
-  } else if (dbserverName) {
-    return fail(
-      core,
-      "The dbserver_name input is not supported for this operation.",
     );
   }
   const suffix = operation.id
@@ -318,19 +347,7 @@ async function createRequestOptions() {
   }
 
   // Build headers after validation and mask the derived Basic credential too.
-  const headers = { Accept: "application/json" };
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    headers["Content-Length"] = Buffer.byteLength(body);
-  }
-  if (authorization) {
-    headers.Authorization = authorization;
-  } else if (username) {
-    headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
-  }
-  if (headers.Authorization && headers.Authorization !== authorization) {
-    core.setSecret(headers.Authorization);
-  }
+  const headers = createHeaders(core, body, authorization, username, password);
   return {
     url,
     headers,
@@ -353,6 +370,8 @@ async function fetchDatabases({
   body,
   operation,
   ignoreSslErrors,
+  generic,
+  responseType,
 }) {
   const core = await import("@actions/core");
   return new Promise((resolve) => {
@@ -376,7 +395,9 @@ async function fetchDatabases({
       url,
       { method, headers, signal, ...tlsOptions },
       (response) => {
-        if (response.statusCode !== 200) {
+        if (generic
+          ? response.statusCode < 200 || response.statusCode >= 300
+          : response.statusCode !== 200) {
           response.resume();
           failRequest(`NDB returned HTTP ${response.statusCode}.`);
           return;
@@ -395,6 +416,37 @@ async function fetchDatabases({
           ),
         );
         response.on("end", () => {
+          if (generic) {
+            const text = Buffer.concat(chunks).toString("utf8");
+            let value;
+            if (!text && responseType === "any") {
+              value = "";
+            } else {
+              try {
+                value = JSON.parse(text);
+              } catch {
+                const contentType = response.headers["content-type"] || "";
+                if (responseType !== "any" || /(?:application\/json|\+json)(?:\s*;|$)/i.test(contentType)) {
+                  failRequest("NDB returned invalid JSON.");
+                  return;
+                }
+                value = text;
+              }
+            }
+            if (
+              (responseType === "array" && !Array.isArray(value)) ||
+              (responseType === "object" &&
+                (!value || typeof value !== "object" || Array.isArray(value)))
+            ) {
+              failRequest(`NDB returned JSON that is not ${responseType === "array" ? "an array" : "an object"}.`);
+              return;
+            }
+            if (!settled) {
+              settled = true;
+              resolve({ value });
+            }
+            return;
+          }
           let databases;
           try {
             databases = JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -454,7 +506,7 @@ async function main() {
     core.debug("Validating NDB action inputs.");
     const options = await createRequestOptions();
     if (!options) return;
-    const resource = options.operation.startsWith("dbservers_")
+    const resource = options.generic ? options.namespace : options.operation.startsWith("dbservers_")
       ? "database server"
       : "database";
     core.info(`Running NDB ${resource} ${options.operation} operation.`);
@@ -463,20 +515,22 @@ async function main() {
 
     // Keep response data in the output file rather than the workflow log.
     core.setOutput(
-      options.operation === "list" ? "databases" : "result",
-      JSON.stringify(result),
+      !options.generic && options.operation === "list" ? "databases" : "result",
+      JSON.stringify(options.generic ? result.value : result),
     );
 
     core.info("NDB response saved to the action output.");
     if (
-      options.operation === "provision" ||
-      options.operation === "deregister" ||
-      [
-        "dbservers_provision",
-        "dbservers_register",
-        "dbservers_deregister",
-        "dbservers_patch",
-      ].includes(options.operation)
+      options.returnsTask ||
+      (!options.generic &&
+        (options.operation === "provision" ||
+          options.operation === "deregister" ||
+          [
+            "dbservers_provision",
+            "dbservers_register",
+            "dbservers_deregister",
+            "dbservers_patch",
+          ].includes(options.operation)))
     ) {
       core.notice(
         "The NDB request succeeded; the returned task may still be running.",

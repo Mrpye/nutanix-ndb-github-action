@@ -10,6 +10,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { promisify } = require('node:util');
 const { createRequestOptions } = require('../index');
+const catalog = require('../operations.json');
 
 const execFileAsync = promisify(execFile);
 const action = path.join(__dirname, '..', 'index.js');
@@ -254,7 +255,6 @@ test('deregisters a database with or without optional settings', async () => {
 test('calls all database server endpoints with their methods, inputs, and outputs', async () => {
   const cases = [
     { operation: 'dbservers_list', method: 'GET', path: '/api/dbservers?value_type=fqdn&value=server+1&load_dbserver_cluster=true&detailed=false&time_zone=UTC&load_databases=true&load_clones=false&load_metrics=true', inputs: { value_type: 'fqdn', value: 'server 1', load_dbserver_cluster: 'true', detailed: 'false', time_zone: 'UTC', load_databases: 'true', load_clones: 'false', load_metrics: 'true' }, response: [{ id: 'server' }] },
-    { operation: 'dbservers_validate_name', method: 'GET', path: '/api/dbservers/validate-name?name=server+%26+one', inputs: { dbserver_name: 'server & one' }, response: { name: 'server & one', exists: false } },
     { operation: 'dbservers_provision', method: 'POST', path: '/api/dbservers/provision', inputs: { body: '{"name":"new"}' }, response: { workId: 'task' } },
     { operation: 'dbservers_register', method: 'POST', path: '/api/dbservers/register', inputs: {}, response: { workId: 'task' } },
     { operation: 'dbservers_register', method: 'POST', path: '/api/dbservers/register', inputs: { body: '{"name":"existing"}' }, response: { workId: 'task' } },
@@ -292,14 +292,12 @@ test('calls all database server endpoints with their methods, inputs, and output
 
 test('rejects invalid database server inputs and response shapes', async () => {
   for (const [inputs, message] of [
-    [{ operation: 'dbservers_validate_name' }, 'dbserver_name input is required'],
     [{ operation: 'dbservers_get', dbserver_id: '..' }, 'valid dbserver_id'],
     [{ operation: 'dbservers_get', dbserver_id: 'server', value_type: 'invalid' }, 'value_type input is not valid'],
     [{ operation: 'dbservers_list', curator: 'true' }, 'curator input is not supported'],
     [{ operation: 'dbservers_list', load_metrics: 'yes' }, 'load_metrics input must be true or false'],
     [{ operation: 'dbservers_list', database_id: 'id' }, 'database_id input is not supported'],
     [{ operation: 'list', dbserver_id: 'id' }, 'dbserver_id input is not supported'],
-    [{ operation: 'list', dbserver_name: 'name' }, 'dbserver_name input is not supported'],
     [{ operation: 'dbservers_deregister', dbserver_id: 'server' }, 'JSON object body is required'],
     [{ operation: 'dbservers_provision' }, 'JSON object body is required'],
   ]) {
@@ -318,10 +316,10 @@ test('rejects invalid database server inputs and response shapes', async () => {
 
 test('selects and validates resource namespaces', async () => {
   for (const [inputs, message] of [
-    [{ namespace: 'invalid' }, 'namespace input must be database or dbserver'],
-    [{ namespace: 'database', operation: 'register' }, 'operation input must be'],
+    [{ namespace: 'invalid' }, 'namespace input is not supported'],
+    [{ namespace: 'database', operation: 'patch' }, 'operation input is not supported'],
     [{ namespace: 'database', operation: 'dbservers_list' }, 'operation input is not supported'],
-    [{ namespace: 'dbserver', operation: 'unknown' }, 'operation input must be'],
+    [{ namespace: 'dbserver', operation: 'unknown' }, 'operation input is not supported'],
   ]) {
     const result = await runAction({ base_url: 'http://example.test', ...inputs });
     assert.equal(result.code, 1);
@@ -346,9 +344,40 @@ test('selects and validates resource namespaces', async () => {
   });
 });
 
+test('rejects removed operations without contacting NDB', async () => {
+  const cases = [
+    { namespace: 'database', operation: 'validate_name' },
+    { namespace: 'dbserver', operation: 'validate_name' },
+    { operation: 'dbservers_validate_name' },
+    { namespace: 'profile', operation: 'validate_version_name' },
+    { namespace: 'database', operation: 'get_by_id' },
+    { namespace: 'profile', operation: 'get' },
+    { namespace: 'ndb', operation: 'passthrough' },
+    { namespace: 'template', operation: 'list' },
+    { namespace: 'workflow', operation: 'get' },
+    { namespace: 'workflow', operation: 'run' },
+  ];
+  assert.ok(catalog.network.validate_gateway);
+  let requests = 0;
+  await withServer((request, response) => {
+    requests++;
+    response.end('{}');
+  }, async (baseUrl) => {
+    for (const entry of [action, path.join(__dirname, '..', 'dist', 'index.js')]) {
+      for (const inputs of cases) {
+        const result = await runAction({ base_url: baseUrl, ...inputs }, entry);
+        assert.equal(result.code, 1, JSON.stringify(inputs));
+        assert.match(result.stdout, /(?:namespace|operation) input is not supported/);
+        assert.equal(result.output, '');
+      }
+    }
+    assert.equal(requests, 0);
+  });
+});
+
 test('rejects invalid operation inputs and non-object responses', async () => {
   for (const [inputs, message] of [
-    [{ operation: 'unknown' }, 'operation input must be'],
+    [{ operation: 'unknown' }, 'operation input is not supported'],
     [{ operation: 'get' }, 'valid database_id'],
     [{ operation: 'get', database_id: '..' }, 'valid database_id'],
     [{ operation: 'provision' }, 'JSON object body is required'],
@@ -369,6 +398,129 @@ test('rejects invalid operation inputs and non-object responses', async () => {
     assert.equal(result.code, 1);
     assert.match(result.stdout, /not an object/);
     assert.equal(result.output, '');
+  });
+});
+
+test('catalog covers supported Swagger operations and builds each new request', async () => {
+  const swagger = fs.readFileSync(path.join(__dirname, '..', 'swagger.yaml'), 'utf8');
+  const swaggerIds = [...swagger.matchAll(/^      operationId: (\S+)/gm)].map((match) => match[1]).sort();
+  const excluded = new Set([
+    'get_workflow', 'post_workflow', 'passthrough_ndb',
+    'list_templates', 'get_template', 'get_template_inputs', 'get_template_payload',
+    'validate_database_name', 'validate_dbserver_name', 'validate_profile_version_name',
+    'get_database_by_id', 'get_profile_by_id',
+  ]);
+  for (const id of excluded) assert.ok(swaggerIds.includes(id), id);
+  const entries = Object.entries(catalog).flatMap(([namespace, operations]) =>
+    Object.entries(operations).map(([operation, spec]) => ({ namespace, operation, spec })));
+  assert.deepEqual(entries.map(({ spec }) => spec.operationId).sort(), swaggerIds.filter((id) => !excluded.has(id)));
+  const legacy = new Set([
+    'database:list', 'database:provision', 'database:get', 'database:update', 'database:deregister',
+    'dbserver:list', 'dbserver:provision', 'dbserver:register',
+    'dbserver:get', 'dbserver:update', 'dbserver:deregister', 'dbserver:patch',
+  ]);
+  const original = { ...process.env };
+  const originalLog = console.log;
+  console.log = () => {};
+  try {
+    for (const { namespace, operation, spec } of entries) {
+      if (legacy.has(`${namespace}:${operation}`)) continue;
+      for (const key of Object.keys(process.env)) {
+        if (key.startsWith('INPUT_')) delete process.env[key];
+      }
+      const pathParams = {};
+      const queryParams = {};
+      for (const parameter of spec.parameters.filter((p) => p.required && (p.in === 'path' || p.in === 'query'))) {
+        const value = parameter.enum?.[0] ?? (parameter.type === 'boolean' ? true : 'test-value');
+        (parameter.in === 'path' ? pathParams : queryParams)[parameter.name] = value;
+      }
+      process.env.INPUT_BASE_URL = 'http://example.test/api';
+      process.env.INPUT_NAMESPACE = namespace;
+      process.env.INPUT_OPERATION = operation;
+      process.env.INPUT_PATH_PARAMETERS = JSON.stringify(pathParams);
+      process.env.INPUT_QUERY_PARAMETERS = JSON.stringify(queryParams);
+      if (spec.body?.required) process.env.INPUT_BODY = spec.body.type === 'array' ? '[]' : '{}';
+      const request = await createRequestOptions();
+      assert.ok(request, `${namespace}:${operation}`);
+      assert.equal(request.method, spec.method, `${namespace}:${operation}`);
+      assert.equal(request.url.pathname, `/api${spec.path.replace(/\{([^}]+)\}/g, (_, name) => encodeURIComponent(pathParams[name]))}`);
+      assert.deepEqual(Object.fromEntries(request.url.searchParams), Object.fromEntries(Object.entries(queryParams).map(([key, value]) => [key, String(value)])));
+    }
+  } finally {
+    console.log = originalLog;
+    process.env = original;
+  }
+});
+
+test('routes catalog operations with encoded parameters, JSON bodies, and headers', async () => {
+  const cases = [
+    { inputs: { namespace: 'clone', operation: 'get', path_parameters: '{"clone_id":"name/one"}', query_parameters: '{"detailed":true}' }, method: 'GET', url: '/api/clones/name%2Fone?detailed=true', response: { id: 'one' } },
+    { inputs: { namespace: 'alert', operation: 'update_bulk', body: '[]' }, method: 'PUT', url: '/api/alerts', response: [] },
+    { inputs: { namespace: 'profile', operation: 'list', client_tz: 'Europe/London' }, method: 'GET', url: '/api/profiles', response: [], clientTz: 'Europe/London' },
+    { inputs: { namespace: 'dbserver_cluster', operation: 'provision' }, method: 'POST', url: '/api/dpcs/provision', response: { workId: 'task' }, task: true },
+  ];
+  for (const item of cases) {
+    await withServer((request, response) => {
+      assert.equal(request.method, item.method);
+      assert.equal(request.url, item.url);
+      assert.equal(request.headers.client_tz, item.clientTz);
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        assert.equal(Buffer.concat(chunks).toString(), item.inputs.body || '');
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(item.response));
+      });
+    }, async (baseUrl) => {
+      const result = await runAction({ base_url: `${baseUrl}/api`, ...item.inputs });
+      assert.equal(result.code, undefined, result.stderr);
+      assertOutput(result.output, 'result', item.response);
+      if (item.task) assert.match(result.stdout, /returned task may still be running/);
+    });
+  }
+});
+
+test('rejects invalid catalog parameters and preserves unspecified response bodies', async () => {
+  for (const [inputs, message] of [
+    [{ namespace: 'clone', operation: 'get' }, 'clone_id path parameter is required'],
+    [{ namespace: 'clone', operation: 'get', path_parameters: '{"clone_id":".."}' }, 'clone_id path parameter is invalid'],
+    [{ namespace: 'clone', operation: 'get', path_parameters: '{"clone_id":"id"}', query_parameters: '{"detailed":"true"}' }, 'detailed query parameter is invalid'],
+    [{ namespace: 'clone', operation: 'get', path_parameters: '{"clone_id":"id","other":"x"}' }, 'other path parameter is not supported'],
+    [{ namespace: 'clone', operation: 'list', query_parameters: '[]' }, 'query_parameters must be a JSON object'],
+    [{ namespace: 'clone', operation: 'list', detailed: 'true' }, 'detailed input is not supported'],
+    [{ namespace: 'database', operation: 'list', path_parameters: '{}' }, 'path_parameters input is not supported'],
+    [{ namespace: 'alert', operation: 'update_bulk', body: '{}' }, 'body input does not match'],
+    [{ namespace: 'clone', operation: 'list', client_tz: 'UTC' }, 'client_tz input is not supported'],
+  ]) {
+    const result = await runAction({ base_url: 'http://example.test', ...inputs });
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, new RegExp(message));
+    assert.equal(result.output, '');
+  }
+  for (const body of ['plain text', '', 'null']) {
+    await withServer((request, response) => response.end(body), async (baseUrl) => {
+      const result = await runAction({ base_url: baseUrl, namespace: 'cluster', operation: 'delete', path_parameters: '{"cluster_id":"id"}' });
+      assert.equal(result.code, undefined, result.stderr);
+      assertOutput(result.output, 'result', body === 'null' ? null : body);
+    });
+  }
+  await withServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end('private invalid JSON');
+  }, async (baseUrl) => {
+    const result = await runAction({ base_url: baseUrl, namespace: 'cluster', operation: 'delete', path_parameters: '{"cluster_id":"id"}' });
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, /NDB returned invalid JSON/);
+    assert.doesNotMatch(result.stdout, /private invalid JSON/);
+    assert.equal(result.output, '');
+  });
+  await withServer((request, response) => {
+    response.writeHead(204);
+    response.end();
+  }, async (baseUrl) => {
+    const result = await runAction({ base_url: baseUrl, namespace: 'cluster', operation: 'delete', path_parameters: '{"cluster_id":"id"}' });
+    assert.equal(result.code, undefined, result.stderr);
+    assertOutput(result.output, 'result', '');
   });
 });
 
@@ -458,6 +610,10 @@ test('bundled action runs without an install step', async () => {
       const namespacedServerResult = await runAction({ base_url: baseUrl, namespace: 'dbserver', operation: 'get', dbserver_id: 'id' }, entry);
       assert.equal(namespacedServerResult.code, undefined, namespacedServerResult.stderr);
       assertOutput(namespacedServerResult.output, 'result', { id: 'private-response' });
+
+      const cloneResult = await runAction({ base_url: baseUrl, namespace: 'clone', operation: 'get', path_parameters: '{"clone_id":"id"}' }, entry);
+      assert.equal(cloneResult.code, undefined, cloneResult.stderr);
+      assertOutput(cloneResult.output, 'result', { id: 'private-response' });
 
       const failure = await runAction({ base_url: baseUrl, detailed: 'invalid' }, entry);
       assert.equal(failure.code, 1);
