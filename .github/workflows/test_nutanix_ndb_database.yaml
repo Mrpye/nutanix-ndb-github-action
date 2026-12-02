@@ -95,7 +95,7 @@ jobs:
     #       ignore_ssl_errors: 'true'
     #       # Optional JSON settings:
     #       body: ${{ secrets.NDB_DEREGISTER_BODY }}
-    # Task response: ${{ steps.deregister.outputs.result }}
+    #   JSON object: ${{ steps.deregister.outputs.result }}
 
     # Provision and deregister return task information; success does not
     # necessarily mean the task has finished. Do not print responses.
