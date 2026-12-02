@@ -112,6 +112,7 @@ jobs:
                   base_url: ${{ secrets.NDB_BASE_URL }}
                   username: ${{ secrets.NDB_USERNAME }}
                   password: ${{ secrets.NDB_PASSWORD }}
+                  ignore_ssl_errors: 'true'
                   namespace: 'dbserver'
                   operation: 'list'
                   # Optional list filters and settings:
