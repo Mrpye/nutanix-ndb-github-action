@@ -251,6 +251,101 @@ test('deregisters a database with or without optional settings', async () => {
   }
 });
 
+test('calls all database server endpoints with their methods, inputs, and outputs', async () => {
+  const cases = [
+    { operation: 'dbservers_list', method: 'GET', path: '/api/dbservers?value_type=fqdn&value=server+1&load_dbserver_cluster=true&detailed=false&time_zone=UTC&load_databases=true&load_clones=false&load_metrics=true', inputs: { value_type: 'fqdn', value: 'server 1', load_dbserver_cluster: 'true', detailed: 'false', time_zone: 'UTC', load_databases: 'true', load_clones: 'false', load_metrics: 'true' }, response: [{ id: 'server' }] },
+    { operation: 'dbservers_validate_name', method: 'GET', path: '/api/dbservers/validate-name?name=server+%26+one', inputs: { dbserver_name: 'server & one' }, response: { name: 'server & one', exists: false } },
+    { operation: 'dbservers_provision', method: 'POST', path: '/api/dbservers/provision', inputs: { body: '{"name":"new"}' }, response: { workId: 'task' } },
+    { operation: 'dbservers_register', method: 'POST', path: '/api/dbservers/register', inputs: {}, response: { workId: 'task' } },
+    { operation: 'dbservers_register', method: 'POST', path: '/api/dbservers/register', inputs: { body: '{"name":"existing"}' }, response: { workId: 'task' } },
+    { operation: 'dbservers_register', method: 'POST', path: '/api/dbservers/register', inputs: { body: 'null' }, response: { workId: 'task' } },
+    { operation: 'dbservers_get', method: 'GET', path: '/api/dbservers/name%2Fwith%20space?value_type=name&load_dbserver_cluster=true&detailed=true&time_zone=UTC&load_databases=true&load_clones=true&load_metrics=false&curator=true', inputs: { dbserver_id: 'name/with space', value_type: 'name', load_dbserver_cluster: 'true', detailed: 'true', time_zone: 'UTC', load_databases: 'true', load_clones: 'true', load_metrics: 'false', curator: 'true' }, response: { id: 'server' } },
+    { operation: 'dbservers_update', method: 'PUT', path: '/api/dbservers/server?set_lcm_config=true&unset_lcm_config=false', inputs: { dbserver_id: 'server', body: '{"description":"updated"}', set_lcm_config: 'true', unset_lcm_config: 'false' }, response: { id: 'server' } },
+    { operation: 'dbservers_deregister', method: 'DELETE', path: '/api/dbservers/server', inputs: { dbserver_id: 'server', body: '{"force":true}' }, response: { workId: 'task' } },
+    { operation: 'dbservers_patch', method: 'POST', path: '/api/dbservers/server/patch', inputs: { dbserver_id: 'server' }, response: { workId: 'task' } },
+    { operation: 'dbservers_patch', method: 'POST', path: '/api/dbservers/server/patch', inputs: { dbserver_id: 'server', body: '{"version":"1"}' }, response: { workId: 'task' } },
+  ];
+  for (const item of cases) {
+    await withServer((request, response) => {
+      assert.equal(request.method, item.method);
+      const actual = new URL(request.url, 'http://localhost');
+      const expected = new URL(item.path, 'http://localhost');
+      assert.equal(actual.pathname, expected.pathname);
+      assert.deepEqual(Object.fromEntries(actual.searchParams), Object.fromEntries(expected.searchParams));
+      assert.equal(request.headers['content-type'], item.inputs.body ? 'application/json' : undefined);
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        assert.equal(Buffer.concat(chunks).toString(), item.inputs.body || '');
+        response.end(JSON.stringify(item.response));
+      });
+    }, async (baseUrl) => {
+      const result = await runAction({ base_url: `${baseUrl}/api`, namespace: 'dbserver', operation: item.operation.replace('dbservers_', ''), ...item.inputs });
+      assert.equal(result.code, undefined, result.stderr);
+      assertOutput(result.output, 'result', item.response);
+      if (['dbservers_provision', 'dbservers_register', 'dbservers_deregister', 'dbservers_patch'].includes(item.operation)) {
+        assert.match(result.stdout, /returned task may still be running/);
+      }
+    });
+  }
+});
+
+test('rejects invalid database server inputs and response shapes', async () => {
+  for (const [inputs, message] of [
+    [{ operation: 'dbservers_validate_name' }, 'dbserver_name input is required'],
+    [{ operation: 'dbservers_get', dbserver_id: '..' }, 'valid dbserver_id'],
+    [{ operation: 'dbservers_get', dbserver_id: 'server', value_type: 'invalid' }, 'value_type input is not valid'],
+    [{ operation: 'dbservers_list', curator: 'true' }, 'curator input is not supported'],
+    [{ operation: 'dbservers_list', load_metrics: 'yes' }, 'load_metrics input must be true or false'],
+    [{ operation: 'dbservers_list', database_id: 'id' }, 'database_id input is not supported'],
+    [{ operation: 'list', dbserver_id: 'id' }, 'dbserver_id input is not supported'],
+    [{ operation: 'list', dbserver_name: 'name' }, 'dbserver_name input is not supported'],
+    [{ operation: 'dbservers_deregister', dbserver_id: 'server' }, 'JSON object body is required'],
+    [{ operation: 'dbservers_provision' }, 'JSON object body is required'],
+  ]) {
+    const result = await runAction({ base_url: 'http://example.test', ...inputs });
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, new RegExp(message));
+    assert.equal(result.output, '');
+  }
+  await withServer((request, response) => response.end('{}'), async (baseUrl) => {
+    const result = await runAction({ base_url: baseUrl, operation: 'dbservers_list' });
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, /not an array of database servers/);
+    assert.equal(result.output, '');
+  });
+});
+
+test('selects and validates resource namespaces', async () => {
+  for (const [inputs, message] of [
+    [{ namespace: 'invalid' }, 'namespace input must be database or dbserver'],
+    [{ namespace: 'database', operation: 'register' }, 'operation input must be'],
+    [{ namespace: 'database', operation: 'dbservers_list' }, 'operation input is not supported'],
+    [{ namespace: 'dbserver', operation: 'unknown' }, 'operation input must be'],
+  ]) {
+    const result = await runAction({ base_url: 'http://example.test', ...inputs });
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, new RegExp(message));
+    assert.equal(result.output, '');
+  }
+  await withServer((request, response) => {
+    assert.equal(request.url, '/dbservers');
+    response.end('[]');
+  }, async (baseUrl) => {
+    const result = await runAction({ base_url: baseUrl, namespace: 'dbserver' });
+    assert.equal(result.code, undefined, result.stderr);
+    assertOutput(result.output, 'result', []);
+  });
+  await withServer((request, response) => {
+    assert.equal(request.url, '/databases');
+    response.end('[]');
+  }, async (baseUrl) => {
+    const result = await runAction({ base_url: baseUrl, namespace: 'database', operation: 'list' });
+    assert.equal(result.code, undefined, result.stderr);
+    assertOutput(result.output, 'databases', []);
+  });
+});
+
 test('rejects invalid operation inputs and non-object responses', async () => {
   for (const [inputs, message] of [
     [{ operation: 'unknown' }, 'operation input must be'],
@@ -355,6 +450,14 @@ test('bundled action runs without an install step', async () => {
         assertOutput(operationResult.output, 'result', { id: 'private-response' });
         assert.doesNotMatch(operationResult.stdout, /private-response/);
       }
+
+      const serverResult = await runAction({ base_url: baseUrl, operation: 'dbservers_get', dbserver_id: 'id' }, entry);
+      assert.equal(serverResult.code, undefined, serverResult.stderr);
+      assertOutput(serverResult.output, 'result', { id: 'private-response' });
+
+      const namespacedServerResult = await runAction({ base_url: baseUrl, namespace: 'dbserver', operation: 'get', dbserver_id: 'id' }, entry);
+      assert.equal(namespacedServerResult.code, undefined, namespacedServerResult.stderr);
+      assertOutput(namespacedServerResult.output, 'result', { id: 'private-response' });
 
       const failure = await runAction({ base_url: baseUrl, detailed: 'invalid' }, entry);
       assert.equal(failure.code, 1);

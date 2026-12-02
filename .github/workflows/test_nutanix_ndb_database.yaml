@@ -6,91 +6,227 @@ on:
             - 'run'
 
 jobs:
-    list-databases:
+    # databases-operations:
+    #     runs-on: ubuntu-latest
+    #     name: NDB Databases Actions
+    #     steps:
+    # - name: Get NDB Databases
+    #   id: list
+    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   with:
+    #       base_url: ${{ secrets.NDB_BASE_URL }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
+    #       ignore_ssl_errors: 'true'
+    #       namespace: 'database'
+    #       operation: 'list'
+    #       # Optional list filters and settings:
+    #       # value_type: 'database-name'
+    #       # value: 'example-db'
+    #       # detailed: 'true'
+    #       # load_dbserver_cluster: 'true'
+    #       # order_by_dbserver_cluster: 'true'
+    #       # order_by_dbserver_logical_cluster: 'false'
+    #       # time_zone: 'UTC'
+    # JSON array: ${{ steps.list.outputs.databases }}
+
+    # The following examples are disabled. Uncomment only the operations
+    # you intend to run and configure their variables and secrets first.
+    # Provisioning, updating, and deregistering modify NDB resources;
+    # deregistration may delete them. Review payloads before use.
+
+    # - name: Get a database
+    #   id: get
+    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   with:
+    #       base_url: ${{ secrets.NDB_BASE_URL }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
+    #       namespace: 'database'
+    #       operation: 'get'
+    #       database_id: ${{ vars.NDB_DATABASE_ID }}
+    #       #value_type: 'id'
+    #       #detailed: 'true'
+    #       #load_dbserver_cluster: 'true'
+    #       #time_zone: 'UTC'
+    #       ignore_ssl_errors: 'true'
+    #   # JSON object: ${{ steps.get.outputs.result }}
+
+    # - name: Provision a database
+    #   id: provision
+    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   with:
+    #       base_url: ${{ secrets.NDB_BASE_URL }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
+    #       namespace: 'database'
+    #       operation: 'provision'
+    #       body: ${{ secrets.NDB_PROVISION_BODY }}
+    #       ignore_ssl_errors: 'true'
+    #   # Task response: ${{ steps.provision.outputs.result }}
+
+    # - name: Update a database
+    #   id: update
+    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   with:
+    #       base_url: ${{ secrets.NDB_BASE_URL }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
+    #       ignore_ssl_errors: 'true'
+    #       namespace: 'database'
+    #       operation: 'update'
+    #       database_id: ${{ vars.NDB_DATABASE_ID }}
+    #       body: ${{ secrets.NDB_UPDATE_BODY }}
+    #       # Optional lifecycle settings, as appropriate:
+    #       # set_lcm_config: 'true'
+    #       # unset_lcm_config: 'true'
+    #   # JSON object: ${{ steps.update.outputs.result }}
+
+    # - name: Deregister a database
+    #   id: deregister
+    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   with:
+    #       base_url: ${{ secrets.NDB_BASE_URL }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
+    #       namespace: 'database'
+    #       operation: 'deregister'
+    #       database_id: ${{ vars.NDB_DATABASE_ID }}
+    #       ignore_ssl_errors: 'true'
+    #       # Optional JSON settings:
+    #       body: ${{ secrets.NDB_DEREGISTER_BODY }}
+    # Task response: ${{ steps.deregister.outputs.result }}
+
+    # Provision and deregister return task information; success does not
+    # necessarily mean the task has finished. Do not print responses.
+
+    dbservers-operations:
+        # Enable this job only when you intend to query NDB.
         runs-on: ubuntu-latest
-        name: NDB Databases Actions
+        name: NDB Database Server Actions
         steps:
-            # - name: Get NDB Databases
-            #   id: list
+            - name: List database servers
+              id: list
+              uses: Mrpye/nutanix-ndb-github-action@main
+              with:
+                  base_url: ${{ secrets.NDB_BASE_URL }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
+                  namespace: 'dbserver'
+                  operation: 'list'
+                  # Optional list filters and settings:
+                  # value_type: 'fqdn'
+                  # value: 'server.example.com'
+                  # load_dbserver_cluster: 'true'
+                  # load_databases: 'true'
+                  # load_clones: 'true'
+                  # detailed: 'true'
+                  # load_metrics: 'true'
+                  # time_zone: 'UTC'
+              # JSON array: ${{ steps.list.outputs.result }}
+
+            # Uncomment only the operations you intend to run. Configure their
+            # variables and payload secrets first. Provision, register, update,
+            # deregister, and patch change NDB resources; review payloads before use.
+
+            # - name: Check a database server name
+            #   id: validate_name
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
-            #       ignore_ssl_errors: 'true'
-            #       operation: 'list'
-            # Optional list filters and settings:
-            # value_type: 'database-name'
-            # value: 'example-db'
-            # detailed: 'true'
-            # load_dbserver_cluster: 'true'
-            # order_by_dbserver_cluster: 'true'
-            # order_by_dbserver_logical_cluster: 'false'
-            # time_zone: 'UTC'
-            # JSON array: ${{ steps.list.outputs.databases }}
+            #       namespace: 'dbserver'
+            #       operation: 'validate_name'
+            #       dbserver_name: ${{ vars.NDB_DBSERVER_NAME }}
+            #   # JSON object: ${{ steps.validate_name.outputs.result }}
 
-            # The following examples are disabled. Uncomment only the operations
-            # you intend to run and configure their variables and secrets first.
-            # Provisioning, updating, and deregistering modify NDB resources;
-            # deregistration may delete them. Review payloads before use.
-
-            # - name: Get a database
+            # - name: Get a database server
             #   id: get
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
+            #       namespace: 'dbserver'
             #       operation: 'get'
-            #       database_id: ${{ vars.NDB_DATABASE_ID }}
-            #       #value_type: 'id'
-            #       #detailed: 'true'
-            #       #load_dbserver_cluster: 'true'
-            #       #time_zone: 'UTC'
-            #       ignore_ssl_errors: 'true'
+            #       dbserver_id: ${{ vars.NDB_DBSERVER_ID }}
+            #       # value_type: 'id'
+            #       # load_dbserver_cluster: 'true'
+            #       # load_databases: 'true'
+            #       # load_clones: 'true'
+            #       # load_metrics: 'true'
+            #       # detailed: 'true'
+            #       # curator: 'false'
+            #       # time_zone: 'UTC'
             #   # JSON object: ${{ steps.get.outputs.result }}
 
-            # - name: Provision a database
+            # - name: Provision a database server
             #   id: provision
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
+            #       namespace: 'dbserver'
             #       operation: 'provision'
-            #       body: ${{ secrets.NDB_PROVISION_BODY }}
-            #       ignore_ssl_errors: 'true'
+            #       body: ${{ secrets.NDB_DBSERVER_PROVISION_BODY }}
             #   # Task response: ${{ steps.provision.outputs.result }}
 
-            # - name: Update a database
+            # - name: Register a database server
+            #   id: register
+            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   with:
+            #       base_url: ${{ secrets.NDB_BASE_URL }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
+            #       namespace: 'dbserver'
+            #       operation: 'register'
+            #       # Optional JSON settings:
+            #       # body: ${{ secrets.NDB_DBSERVER_REGISTER_BODY }}
+            #   # Task response: ${{ steps.register.outputs.result }}
+
+            # - name: Update a database server
             #   id: update
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ secrets.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
             #       password: ${{ secrets.NDB_PASSWORD }}
-            #       ignore_ssl_errors: 'true'
+            #       namespace: 'dbserver'
             #       operation: 'update'
-            #       database_id: ${{ vars.NDB_DATABASE_ID }}
-            #       body: ${{ secrets.NDB_UPDATE_BODY }}
-            #       # Optional lifecycle settings, as appropriate:
+            #       dbserver_id: ${{ vars.NDB_DBSERVER_ID }}
+            #       body: ${{ secrets.NDB_DBSERVER_UPDATE_BODY }}
             #       # set_lcm_config: 'true'
             #       # unset_lcm_config: 'true'
             #   # JSON object: ${{ steps.update.outputs.result }}
 
-            - name: Deregister a database
-              id: deregister
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ secrets.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  operation: 'deregister'
-                  database_id: ${{ vars.NDB_DATABASE_ID }}
-                  ignore_ssl_errors: 'true'
-                  # Optional JSON settings:
-                  body: ${{ secrets.NDB_DEREGISTER_BODY }}
-              # Task response: ${{ steps.deregister.outputs.result }}
+            # - name: Deregister a database server
+            #   id: deregister
+            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   with:
+            #       base_url: ${{ secrets.NDB_BASE_URL }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
+            #       namespace: 'dbserver'
+            #       operation: 'deregister'
+            #       dbserver_id: ${{ vars.NDB_DBSERVER_ID }}
+            #       body: ${{ secrets.NDB_DBSERVER_DEREGISTER_BODY }}
+            #   # Task response: ${{ steps.deregister.outputs.result }}
 
-            # Provision and deregister return task information; success does not
-            # necessarily mean the task has finished. Do not print responses.
+            # - name: Patch a database server
+            #   id: patch
+            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   with:
+            #       base_url: ${{ secrets.NDB_BASE_URL }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
+            #       namespace: 'dbserver'
+            #       operation: 'patch'
+            #       dbserver_id: ${{ vars.NDB_DBSERVER_ID }}
+            #       # Optional JSON settings:
+            #       # body: ${{ secrets.NDB_DBSERVER_PATCH_BODY }}
+            #   # Task response: ${{ steps.patch.outputs.result }}
+
+            # Provision, register, deregister, and patch return task information;
+            # success does not necessarily mean the task has finished.

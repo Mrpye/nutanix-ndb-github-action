@@ -1,18 +1,27 @@
-name: NDB databases
-description: List, provision, retrieve, update, or deregister Nutanix NDB databases.
+name: NDB databases and database servers
+description: Manage Nutanix NDB databases and database servers.
 inputs:
   base_url:
     description: NDB API base URL, including any API path prefix.
     required: true
+  namespace:
+    description: Resource namespace, database or dbserver; defaults to database.
+    required: false
   operation:
-    description: One of list, provision, get, update, or deregister.
+    description: Operation within the namespace, such as list, get, provision, update, deregister, register, patch, or validate_name.
     required: false
     default: list
   database_id:
     description: Database ID or lookup value for get, update, or deregister.
     required: false
+  dbserver_id:
+    description: Database server ID or lookup value for dbserver get, update, deregister, or patch.
+    required: false
+  dbserver_name:
+    description: Database server name to check with dbserver validate_name.
+    required: false
   body:
-    description: JSON object for provision, update, or optional deregister settings.
+    description: JSON object for operations accepting a request body; dbserver register and patch also accept null.
     required: false
   username:
     description: Username for HTTP Basic authentication.
@@ -39,6 +48,18 @@ inputs:
   load_dbserver_cluster:
     description: Load cluster information (true or false).
     required: false
+  load_databases:
+    description: Load databases for database server list or get (true or false).
+    required: false
+  load_clones:
+    description: Load clones for database server list or get (true or false).
+    required: false
+  load_metrics:
+    description: Load metrics for database server list or get (true or false).
+    required: false
+  curator:
+    description: Include matching database servers regardless of status when getting one (true or false).
+    required: false
   order_by_dbserver_cluster:
     description: Order by database server cluster (true or false).
     required: false
@@ -56,9 +77,9 @@ inputs:
     required: false
 outputs:
   databases:
-    description: JSON array returned by the list operation.
+    description: JSON array returned by the database list operation.
   result:
-    description: JSON response from provision, get, update, or deregister.
+    description: JSON response from all operations other than database list.
 runs:
   using: node20
   main: dist/index.js

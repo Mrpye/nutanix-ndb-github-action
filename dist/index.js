@@ -247,13 +247,13 @@ module.exports = require("util");
 
 /***/ }),
 
-/***/ 1805:
+/***/ 8686:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
 
 /**
- * GitHub Action entry point for Nutanix NDB database operations.
+ * GitHub Action entry point for Nutanix NDB database and database server operations.
  * It validates action inputs, sends one API request, and publishes the JSON
  * response without logging credentials, request bodies, or response data.
  */
@@ -287,6 +287,65 @@ const operations = {
     query: ["set_lcm_config", "unset_lcm_config"],
   },
   deregister: { method: "DELETE", id: true, body: "optional" },
+  dbservers_list: {
+    method: "GET",
+    path: "/dbservers",
+    query: [
+      "value_type",
+      "value",
+      "load_dbserver_cluster",
+      "load_databases",
+      "load_clones",
+      "detailed",
+      "load_metrics",
+      "time_zone",
+    ],
+  },
+  dbservers_validate_name: {
+    method: "GET",
+    path: "/dbservers/validate-name",
+  },
+  dbservers_provision: {
+    method: "POST",
+    path: "/dbservers/provision",
+    body: "required",
+  },
+  dbservers_register: {
+    method: "POST",
+    path: "/dbservers/register",
+    body: "optional",
+  },
+  dbservers_get: {
+    method: "GET",
+    dbserverId: true,
+    query: [
+      "value_type",
+      "load_dbserver_cluster",
+      "load_databases",
+      "load_clones",
+      "load_metrics",
+      "detailed",
+      "curator",
+      "time_zone",
+    ],
+  },
+  dbservers_update: {
+    method: "PUT",
+    dbserverId: true,
+    body: "required",
+    query: ["set_lcm_config", "unset_lcm_config"],
+  },
+  dbservers_deregister: {
+    method: "DELETE",
+    dbserverId: true,
+    body: "required",
+  },
+  dbservers_patch: {
+    method: "POST",
+    dbserverId: true,
+    body: "optional",
+    suffix: "/patch",
+  },
 };
 const queryInputs = [
   ...new Set(
@@ -300,6 +359,10 @@ const booleanInputs = new Set([
   "order_by_dbserver_logical_cluster",
   "set_lcm_config",
   "unset_lcm_config",
+  "load_databases",
+  "load_clones",
+  "load_metrics",
+  "curator",
 ]);
 
 /**
@@ -319,7 +382,7 @@ function fail(core, message) {
  * @returns {Promise<object|null>} Request options, or null after reporting an error.
  */
 async function createRequestOptions() {
-  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
+  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
   // Preserve whitespace in inputs, including credentials and lookup values.
   const input = (name) => core.getInput(name, { trimWhitespace: false });
   const username = input("username");
@@ -378,11 +441,23 @@ async function createRequestOptions() {
   }
 
   // Select an endpoint and validate its identifier and query parameters.
-  const operationName = input("operation") || "list";
+  const namespaceInput = input("namespace");
+  const namespace = namespaceInput || "database";
+  if (!["database", "dbserver"].includes(namespace)) {
+    return fail(core, "The namespace input must be database or dbserver.");
+  }
+  const requestedOperation = input("operation") || "list";
+  if (namespaceInput === "database" && requestedOperation.startsWith("dbservers_")) {
+    return fail(core, "The operation input is not supported for the database namespace.");
+  }
+  const operationName =
+    namespace === "dbserver" && !requestedOperation.startsWith("dbservers_")
+      ? `dbservers_${requestedOperation}`
+      : requestedOperation;
   if (!Object.hasOwn(operations, operationName)) {
     return fail(
       core,
-      "The operation input must be list, provision, get, update, or deregister.",
+      "The operation input must be a supported database or database server operation.",
     );
   }
   const operation = operations[operationName];
@@ -399,12 +474,40 @@ async function createRequestOptions() {
       "The database_id input is not supported for this operation.",
     );
   }
+  const dbserverId = input("dbserver_id");
+  if (
+    operation.dbserverId &&
+    (!dbserverId.trim() || dbserverId === "." || dbserverId === "..")
+  ) {
+    return fail(core, "A valid dbserver_id is required for this operation.");
+  }
+  if (!operation.dbserverId && dbserverId) {
+    return fail(
+      core,
+      "The dbserver_id input is not supported for this operation.",
+    );
+  }
+  const dbserverName = input("dbserver_name");
+  if (operationName === "dbservers_validate_name") {
+    if (!dbserverName.trim()) {
+      return fail(core, "The dbserver_name input is required for this operation.");
+    }
+    url.searchParams.set("name", dbserverName);
+  } else if (dbserverName) {
+    return fail(
+      core,
+      "The dbserver_name input is not supported for this operation.",
+    );
+  }
   const suffix = operation.id
     ? `/${encodeURIComponent(databaseId)}`
     : operationName === "provision"
       ? "/provision"
       : "";
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/databases${suffix}`;
+  const path = operation.path || (operation.dbserverId
+    ? `/dbservers/${encodeURIComponent(dbserverId)}${operation.suffix || ""}`
+    : `/databases${suffix}`);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
   for (const name of queryInputs) {
     const value = input(name);
     if (!value) continue;
@@ -427,10 +530,20 @@ async function createRequestOptions() {
         "The value_type input must be id, name, or database-name for get.",
       );
     }
+    if (
+      operationName === "dbservers_get" &&
+      name === "value_type" &&
+      ![
+        "id", "ip", "name", "vm-cluster-name", "vm-cluster-uuid",
+        "dbserver-cluster-id", "nx-cluster-id", "fqdn",
+      ].includes(value)
+    ) {
+      return fail(core, "The value_type input is not valid for dbservers_get.");
+    }
     url.searchParams.set(name, value);
   }
 
-  // Accept only JSON objects for operations that support a request body.
+  // Database server register and patch also accept a JSON null body.
   const rawBody = input("body");
   if (operation.body === "required" && !rawBody.trim()) {
     return fail(core, "A JSON object body is required for this operation.");
@@ -446,8 +559,12 @@ async function createRequestOptions() {
     } catch {
       return fail(core, "The body input must be a valid JSON object.");
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return fail(core, "The body input must be a valid JSON object.");
+    if (
+      (parsed === null &&
+        !["dbservers_register", "dbservers_patch"].includes(operationName)) ||
+      (parsed !== null && (typeof parsed !== "object" || Array.isArray(parsed)))
+    ) {
+      return fail(core, "The body input must be a valid JSON object, or null when supported.");
     }
     body = JSON.stringify(parsed);
   }
@@ -489,7 +606,7 @@ async function fetchDatabases({
   operation,
   ignoreSslErrors,
 }) {
-  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
+  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
   return new Promise((resolve) => {
     let settled = false;
     const failRequest = (message) => {
@@ -537,12 +654,19 @@ async function fetchDatabases({
             failRequest("NDB returned invalid JSON.");
             return;
           }
-          if (operation === "list" && !Array.isArray(databases)) {
-            failRequest("NDB returned JSON that is not an array of databases.");
+          if (
+            (operation === "list" || operation === "dbservers_list") &&
+            !Array.isArray(databases)
+          ) {
+            failRequest(
+              operation === "list"
+                ? "NDB returned JSON that is not an array of databases."
+                : "NDB returned JSON that is not an array of database servers.",
+            );
             return;
           }
           if (
-            operation !== "list" &&
+            operation !== "list" && operation !== "dbservers_list" &&
             (!databases ||
               typeof databases !== "object" ||
               Array.isArray(databases))
@@ -573,7 +697,7 @@ async function fetchDatabases({
  * @returns {Promise<void>}
  */
 async function main() {
-  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
+  const core = await __nccwpck_require__.e(/* import() */ 679).then(__nccwpck_require__.bind(__nccwpck_require__, 2679));
   try {
     if (!process.env.GITHUB_OUTPUT) {
       fail(core, "GITHUB_OUTPUT is not set.");
@@ -582,7 +706,10 @@ async function main() {
     core.debug("Validating NDB action inputs.");
     const options = await createRequestOptions();
     if (!options) return;
-    core.info(`Running NDB database ${options.operation} operation.`);
+    const resource = options.operation.startsWith("dbservers_")
+      ? "database server"
+      : "database";
+    core.info(`Running NDB ${resource} ${options.operation} operation.`);
     const result = await fetchDatabases(options);
     if (result === null) return;
 
@@ -595,7 +722,13 @@ async function main() {
     core.info("NDB response saved to the action output.");
     if (
       options.operation === "provision" ||
-      options.operation === "deregister"
+      options.operation === "deregister" ||
+      [
+        "dbservers_provision",
+        "dbservers_register",
+        "dbservers_deregister",
+        "dbservers_patch",
+      ].includes(options.operation)
     ) {
       core.notice(
         "The NDB request succeeded; the returned task may still be running.",
@@ -649,6 +782,9 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 	__nccwpck_require__.m = __webpack_modules__;
 /******/ 	
 /************************************************************************/
+/******/ 	/* webpack/runtime/asset-relocator-loader */
+/******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
+/******/ 	
 /******/ 	/* webpack/runtime/create fake namespace object */
 /******/ 	(() => {
 /******/ 		var getProto = Object.getPrototypeOf ? (obj) => (Object.getPrototypeOf(obj)) : (obj) => (obj.__proto__);
@@ -729,10 +865,6 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 		};
 /******/ 	})();
 /******/ 	
-/******/ 	/* webpack/runtime/compat */
-/******/ 	
-/******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
-/******/ 	
 /******/ 	/* webpack/runtime/require chunk loading */
 /******/ 	(() => {
 /******/ 		// no baseURI
@@ -780,7 +912,7 @@ module.exports = { createRequestOptions, fetchDatabases };
 /******/ 	// startup
 /******/ 	// Load entry module and return exports
 /******/ 	// This entry module is referenced by other modules so it can't be inlined
-/******/ 	var __webpack_exports__ = __nccwpck_require__(1805);
+/******/ 	var __webpack_exports__ = __nccwpck_require__(8686);
 /******/ 	module.exports = __webpack_exports__;
 /******/ 	
 /******/ })()
