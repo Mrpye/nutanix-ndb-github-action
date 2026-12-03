@@ -7,11 +7,10 @@ on:
 
 # Connection credentials are shared with all jobs; body secrets remain step-scoped.
 env:
-    NDB_BASE_URL: ${{ secrets.NDB_BASE_URL }}
+    NDB_BASE_URL: ${{ vars.NDB_BASE_URL }}
     NDB_USERNAME: ${{ secrets.NDB_USERNAME }}
     NDB_PASSWORD: ${{ secrets.NDB_PASSWORD }}
-    NDB_DATABASE_ID: ${{ vars.NDB_DATABASE_ID }}
-    NDB_DBSERVER_ID: ${{ vars.NDB_DBSERVER_ID }}
+    NDB_ID: ${{ vars.NDB_ID }}
 
 jobs:
     # databases-operations:
@@ -23,8 +22,8 @@ jobs:
     #   uses: Mrpye/nutanix-ndb-github-action@main
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ env.NDB_USERNAME }}
-    #       password: ${{ env.NDB_PASSWORD }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
     #       ignore_ssl_errors: 'true'
     #       namespace: 'database'
     #       operation: 'list'
@@ -48,11 +47,11 @@ jobs:
     #   uses: Mrpye/nutanix-ndb-github-action@main
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ env.NDB_USERNAME }}
-    #       password: ${{ env.NDB_PASSWORD }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
     #       namespace: 'database'
     #       operation: 'get'
-    #       database_id: ${{ env.NDB_DATABASE_ID }}
+    #       database_id: ${{ env.NDB_ID }}
     #       #value_type: 'id'
     #       #detailed: 'true'
     #       #load_dbserver_cluster: 'true'
@@ -67,8 +66,8 @@ jobs:
     #       NDB_BODY: ${{ secrets.NDB_PROVISION_BODY }}
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ env.NDB_USERNAME }}
-    #       password: ${{ env.NDB_PASSWORD }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
     #       namespace: 'database'
     #       operation: 'provision'
     #       body: ${{ env.NDB_BODY }}
@@ -82,12 +81,12 @@ jobs:
     #       NDB_BODY: ${{ secrets.NDB_UPDATE_BODY }}
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ env.NDB_USERNAME }}
-    #       password: ${{ env.NDB_PASSWORD }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
     #       ignore_ssl_errors: 'true'
     #       namespace: 'database'
     #       operation: 'update'
-    #       database_id: ${{ env.NDB_DATABASE_ID }}
+    #       database_id: ${{ env.NDB_ID }}
     #       body: ${{ env.NDB_BODY }}
     #       # Optional lifecycle settings, as appropriate:
     #       # set_lcm_config: 'true'
@@ -101,11 +100,11 @@ jobs:
     #       NDB_BODY: ${{ secrets.NDB_DEREGISTER_BODY }}
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ env.NDB_USERNAME }}
-    #       password: ${{ env.NDB_PASSWORD }}
+    #       username: ${{ secrets.NDB_USERNAME }}
+    #       password: ${{ secrets.NDB_PASSWORD }}
     #       namespace: 'database'
     #       operation: 'deregister'
-    #       database_id: ${{ env.NDB_DATABASE_ID }}
+    #       database_id: ${{ env.NDB_ID }}
     #       ignore_ssl_errors: 'true'
     #       # Optional JSON settings:
     #       body: ${{ env.NDB_BODY }}
@@ -124,8 +123,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   ignore_ssl_errors: 'true'
                   namespace: 'dbserver'
                   operation: 'list'
@@ -149,11 +148,11 @@ jobs:
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'get'
-            #       dbserver_id: ${{ env.NDB_DBSERVER_ID }}
+            #       dbserver_id: ${{ env.NDB_ID }}
             #       # value_type: 'id'
             #       # load_dbserver_cluster: 'true'
             #       # load_databases: 'true'
@@ -168,11 +167,11 @@ jobs:
             #   id: provision
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   env:
-            #       NDB_BODY: ${{ secrets.NDB_DBSERVER_PROVISION_BODY }}
+            #       NDB_BODY: ${{ secrets.NDB_PROVISION_BODY }}
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'provision'
             #       body: ${{ env.NDB_BODY }}
@@ -182,11 +181,11 @@ jobs:
             #   id: register
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   env:
-            #       NDB_BODY: ${{ secrets.NDB_DBSERVER_REGISTER_BODY }}
+            #       NDB_BODY: ${{ secrets.NDB_REGISTER_BODY }}
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'register'
             #       # Optional JSON settings:
@@ -197,14 +196,14 @@ jobs:
             #   id: update
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   env:
-            #       NDB_BODY: ${{ secrets.NDB_DBSERVER_UPDATE_BODY }}
+            #       NDB_BODY: ${{ secrets.NDB_UPDATE_BODY }}
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'update'
-            #       dbserver_id: ${{ env.NDB_DBSERVER_ID }}
+            #       dbserver_id: ${{ env.NDB_ID }}
             #       body: ${{ env.NDB_BODY }}
             #       # set_lcm_config: 'true'
             #       # unset_lcm_config: 'true'
@@ -214,14 +213,14 @@ jobs:
             #   id: deregister
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   env:
-            #       NDB_BODY: ${{ secrets.NDB_DBSERVER_DEREGISTER_BODY }}
+            #       NDB_BODY: ${{ secrets.NDB_DEREGISTER_BODY }}
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'deregister'
-            #       dbserver_id: ${{ env.NDB_DBSERVER_ID }}
+            #       dbserver_id: ${{ env.NDB_ID }}
             #       body: ${{ env.NDB_BODY }}
             #   # Task response: ${{ steps.deregister.outputs.result }}
 
@@ -229,14 +228,14 @@ jobs:
             #   id: patch
             #   uses: Mrpye/nutanix-ndb-github-action@main
             #   env:
-            #       NDB_BODY: ${{ secrets.NDB_DBSERVER_PATCH_BODY }}
+            #       NDB_BODY: ${{ secrets.NDB_PATCH_BODY }}
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
-            #       username: ${{ env.NDB_USERNAME }}
-            #       password: ${{ env.NDB_PASSWORD }}
+            #       username: ${{ secrets.NDB_USERNAME }}
+            #       password: ${{ secrets.NDB_PASSWORD }}
             #       namespace: 'dbserver'
             #       operation: 'patch'
-            #       dbserver_id: ${{ env.NDB_DBSERVER_ID }}
+            #       dbserver_id: ${{ env.NDB_ID }}
             #       # Optional JSON settings:
             #       # body: ${{ env.NDB_BODY }}
             #   # Task response: ${{ steps.patch.outputs.result }}
@@ -257,8 +256,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'log'
                   operation: 'list'
 
@@ -272,8 +271,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'alert'
                   operation: 'list'
 
@@ -287,8 +286,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'clone'
                   operation: 'list'
 
@@ -302,8 +301,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'cluster'
                   operation: 'list'
 
@@ -317,8 +316,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'dbserver_cluster'
                   operation: 'list'
 
@@ -332,8 +331,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'operation'
                   operation: 'list'
 
@@ -347,8 +346,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'profile'
                   operation: 'list'
 
@@ -362,8 +361,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'network'
                   operation: 'list'
 
@@ -377,8 +376,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'sla'
                   operation: 'list'
 
@@ -392,8 +391,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'tag'
                   operation: 'list'
 
@@ -407,8 +406,8 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'time_machine'
                   operation: 'list'
 
@@ -422,7 +421,7 @@ jobs:
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ env.NDB_USERNAME }}
-                  password: ${{ env.NDB_PASSWORD }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'snapshot'
                   operation: 'list'
