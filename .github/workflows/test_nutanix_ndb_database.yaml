@@ -17,25 +17,25 @@ jobs:
     #     runs-on: ubuntu-latest
     #     name: NDB Databases Actions
     #     steps:
-    # - name: Get NDB Databases
-    #   id: list
-    #   uses: Mrpye/nutanix-ndb-github-action@main
-    #   with:
-    #       base_url: ${{ env.NDB_BASE_URL }}
-    #       username: ${{ secrets.NDB_USERNAME }}
-    #       password: ${{ secrets.NDB_PASSWORD }}
-    #       ignore_ssl_errors: 'true'
-    #       namespace: 'database'
-    #       operation: 'list'
-    #       # Optional list filters and settings:
-    #       # value_type: 'database-name'
-    #       # value: 'example-db'
-    #       # detailed: 'true'
-    #       # load_dbserver_cluster: 'true'
-    #       # order_by_dbserver_cluster: 'true'
-    #       # order_by_dbserver_logical_cluster: 'false'
-    #       # time_zone: 'UTC'
-    # JSON array: ${{ steps.list.outputs.databases }}
+    #         - name: Get NDB Databases
+    #           id: list
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               ignore_ssl_errors: 'true'
+    #               namespace: 'database'
+    #               operation: 'list'
+    #               # Optional list filters and settings:
+    #               # value_type: 'database-name'
+    #               # value: 'example-db'
+    #               # detailed: 'true'
+    #               # load_dbserver_cluster: 'true'
+    #               # order_by_dbserver_cluster: 'true'
+    #               # order_by_dbserver_logical_cluster: 'false'
+    #               # time_zone: 'UTC'
+    #               # JSON array: ${{ steps.list.outputs.databases }}
 
     # The following examples are disabled. Uncomment only the operations
     # you intend to run and configure their variables and secrets first.
@@ -246,182 +246,182 @@ jobs:
     # Examples only: enable individual jobs after configuring and reviewing requests.
     # Responses are JSON-encoded in steps.ndb.outputs.result. See operations.json
     # for additional operations and their inputs.
-    log-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB logs
-        steps:
-            - name: List logs
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'log'
-                  operation: 'list'
+    # log-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB logs
+    #     steps:
+    #         - name: List logs
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'log'
+    #               operation: 'list'
 
-    alert-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB alerts
-        steps:
-            - name: List alerts
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'alert'
-                  operation: 'list'
+    # alert-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB alerts
+    #     steps:
+    #         - name: List alerts
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'alert'
+    #               operation: 'list'
 
-    clone-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB clones
-        steps:
-            - name: List clones
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'clone'
-                  operation: 'list'
+    # clone-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB clones
+    #     steps:
+    #         - name: List clones
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'clone'
+    #               operation: 'list'
 
-    cluster-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB clusters
-        steps:
-            - name: List clusters
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'cluster'
-                  operation: 'list'
+    # cluster-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB clusters
+    #     steps:
+    #         - name: List clusters
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'cluster'
+    #               operation: 'list'
 
-    dbserver-cluster-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB database server clusters
-        steps:
-            - name: List database server clusters
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'dbserver_cluster'
-                  operation: 'list'
+    # dbserver-cluster-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB database server clusters
+    #     steps:
+    #         - name: List database server clusters
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'dbserver_cluster'
+    #               operation: 'list'
 
-    operation-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB operations
-        steps:
-            - name: List operations
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'operation'
-                  operation: 'list'
+    # operation-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB operations
+    #     steps:
+    #         - name: List operations
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'operation'
+    #               operation: 'list'
 
-    profile-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB profiles
-        steps:
-            - name: List profiles
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'profile'
-                  operation: 'list'
+    # profile-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB profiles
+    #     steps:
+    #         - name: List profiles
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'profile'
+    #               operation: 'list'
 
-    network-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB networks
-        steps:
-            - name: List networks
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'network'
-                  operation: 'list'
+    # network-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB networks
+    #     steps:
+    #         - name: List networks
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'network'
+    #               operation: 'list'
 
-    sla-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB SLAs
-        steps:
-            - name: List SLAs
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'sla'
-                  operation: 'list'
+    # sla-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB SLAs
+    #     steps:
+    #         - name: List SLAs
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'sla'
+    #               operation: 'list'
 
-    tag-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB tags
-        steps:
-            - name: List tags
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'tag'
-                  operation: 'list'
+    # tag-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB tags
+    #     steps:
+    #         - name: List tags
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'tag'
+    #               operation: 'list'
 
-    time-machine-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB time machines
-        steps:
-            - name: List time machines
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'time_machine'
-                  operation: 'list'
+    # time-machine-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB time machines
+    #     steps:
+    #         - name: List time machines
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'time_machine'
+    #               operation: 'list'
 
-    snapshot-operations:
-        if: ${{ false }}
-        runs-on: ubuntu-latest
-        name: NDB snapshots
-        steps:
-            - name: List snapshots
-              id: ndb
-              uses: Mrpye/nutanix-ndb-github-action@main
-              with:
-                  base_url: ${{ env.NDB_BASE_URL }}
-                  username: ${{ secrets.NDB_USERNAME }}
-                  password: ${{ secrets.NDB_PASSWORD }}
-                  namespace: 'snapshot'
-                  operation: 'list'
+    # snapshot-operations:
+    #     if: ${{ false }}
+    #     runs-on: ubuntu-latest
+    #     name: NDB snapshots
+    #     steps:
+    #         - name: List snapshots
+    #           id: ndb
+    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           with:
+    #               base_url: ${{ env.NDB_BASE_URL }}
+    #               username: ${{ secrets.NDB_USERNAME }}
+    #               password: ${{ secrets.NDB_PASSWORD }}
+    #               namespace: 'snapshot'
+    #               operation: 'list'

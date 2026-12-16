@@ -1,0 +1,76 @@
+name: Nutanix NDB Database Tests
+
+on:
+    push:
+        branches:
+            - 'run'
+
+# Connection credentials are shared with all jobs; body secrets remain step-scoped.
+env:
+    NDB_BASE_URL: ${{ vars.NDB_BASE_URL }}
+    NDB_USERNAME: ${{ secrets.NDB_USERNAME }}
+    NDB_PASSWORD: ${{ secrets.NDB_PASSWORD }}
+    NDB_ID: ${{ vars.NDB_ID }}
+
+jobs:
+    time-machine-operations:
+        runs-on: ubuntu-latest
+        name: NDB time machine operations
+        steps:
+            - name: Create db from time machine snapshot
+              id: ndb
+              uses: Mrpye/nutanix-ndb-github-action@main
+              with:
+                  base_url: ${{ env.NDB_BASE_URL }}
+                  username: ${{ secrets.NDB_USERNAME }}
+                  password: ${{ secrets.NDB_PASSWORD }}
+                  namespace: 'time_machine'
+                  operation: 'create_clone'
+                  timemachine_id: 1234
+                  body: >-
+                      {
+                        "name": "nutanix_catalogue_cmdb-instance_clone",
+                        "description": "Test Database from Clone",
+                        "createDbserver": true,
+                        "clustered": false,
+                        "nxClusterId": "ecab817f-490a-41e1-8d7d-c1355cbc97fa",
+                        "sshPublicKey": "${{ secrets.SSH_PUBLIC_KEY }}",
+                        "dbserverId": null,
+                        "dbserverClusterId": null,
+                        "dbserverLogicalClusterId": null,
+                        "timeMachineId": "1234",
+                        "snapshotId": "33c68ab8-3d3b-4a21-bef7-b3cadbd8f772",
+                        "userPitrTimestamp": null,
+                        "timeZone": "Europe/London",
+                        "latestSnapshot": false,
+                        "nodeCount": 1,
+                        "nodes": [
+                          {
+                            "vmName": "nutanix_catalogue_cmdb_clone",
+                            "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
+                            "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
+                            "newDbServerTimeZone": null,
+                            "nxClusterId": "ecab817f-490a-41e1-8d7d-c1355cbc97fa",
+                            "properties": []
+                          }
+                        ],
+                        "actionArguments": [
+                          {
+                            "name": "vm_name",
+                            "value": "nutanix_catalogue_cmdb_clone"
+                          },
+                          {
+                            "name": "dbserver_description",
+                            "value": "Clone For Testing"
+                          },
+                          {
+                            "name": "db_password",
+                            "value": "${{ secrets.DB_PASSWORD }}"
+                          }
+                        ],
+                        "tags": [],
+                        "vmPassword": "${{ secrets.DB_PASSWORD }}",
+                        "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
+                        "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
+                        "databaseParameterProfileId": "6cd69204-e840-4f18-a054-8de60800dc66"
+                      }
