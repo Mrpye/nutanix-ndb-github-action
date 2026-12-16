@@ -1,4 +1,4 @@
-name: Nutanix NDB Database Tests
+name: Nutanix NDB Clone Database
 
 on:
     push:
