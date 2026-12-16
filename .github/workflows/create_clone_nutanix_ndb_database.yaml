@@ -6,10 +6,6 @@ on:
             - 'run'
 
 # Connection credentials are shared with all jobs; body secrets remain step-scoped.
-env:
-    NDB_BASE_URL: ${{ vars.NDB_BASE_URL }}
-    NDB_USERNAME: ${{ secrets.NDB_USERNAME }}
-    NDB_PASSWORD: ${{ secrets.NDB_PASSWORD }}
 
 jobs:
     time-machine-operations:
@@ -20,7 +16,7 @@ jobs:
               id: ndb
               uses: Mrpye/nutanix-ndb-github-action@main
               with:
-                  base_url: ${{ env.NDB_BASE_URL }}
+                  base_url: ${{ vars.NDB_BASE_URL }}
                   username: ${{ secrets.NDB_USERNAME }}
                   password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'time_machine'
