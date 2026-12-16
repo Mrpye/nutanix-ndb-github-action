@@ -611,7 +611,18 @@ async function waitForOperation(core, options) {
         throw new Error("Response does not contain a status field");
       }
 
-      core.info(`⏳ Current status: ${currentStatus}, attempts: ${attempts}`);
+      let percentage = 0;
+      if (
+        response.operation &&
+        (typeof response.operation.percentageComplete === "number" ||
+          typeof response.operation.percentageComplete === "string")
+      ) {
+        percentage = Number(response.operation.percentageComplete);
+      }
+
+      core.info(
+        `⏳ Current status: ${currentStatus}, attempts: ${attempts}, percentage: ${percentage !== undefined ? percentage : "N/A"}`,
+      );
       // Check if we've reached the target status
       if (currentStatus === targetStatus) {
         return {
