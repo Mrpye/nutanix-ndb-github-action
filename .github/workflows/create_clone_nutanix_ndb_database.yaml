@@ -10,7 +10,6 @@ env:
     NDB_BASE_URL: ${{ vars.NDB_BASE_URL }}
     NDB_USERNAME: ${{ secrets.NDB_USERNAME }}
     NDB_PASSWORD: ${{ secrets.NDB_PASSWORD }}
-    NDB_ID: ${{ vars.NDB_ID }}
 
 jobs:
     time-machine-operations:
@@ -26,7 +25,7 @@ jobs:
                   password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'time_machine'
                   operation: 'create_clone'
-                  timemachine_id: 1234
+                  timemachine_id: 'e10ce614-2c3c-4b83-bc24-554fc3f1a2cf'
                   body: >-
                       {
                         "name": "nutanix_catalogue_cmdb-instance_clone",
@@ -38,7 +37,7 @@ jobs:
                         "dbserverId": null,
                         "dbserverClusterId": null,
                         "dbserverLogicalClusterId": null,
-                        "timeMachineId": "1234",
+                        "timeMachineId": "e10ce614-2c3c-4b83-bc24-554fc3f1a2cf",
                         "snapshotId": "33c68ab8-3d3b-4a21-bef7-b3cadbd8f772",
                         "userPitrTimestamp": null,
                         "timeZone": "Europe/London",
