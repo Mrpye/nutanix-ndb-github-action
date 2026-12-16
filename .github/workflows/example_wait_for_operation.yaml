@@ -72,7 +72,7 @@ jobs:
             }
 
       - name: Create annotation for build error
-        run: echo "${{steps.create_clone.outputs}}"
+        run: echo "${{ fromJson(steps.create_clone.outputs.result).operationId }}"
 
       # Step 3: Wait for the operation to complete
       - name: Wait for operation to complete
@@ -82,7 +82,7 @@ jobs:
           base_url: ${{ vars.NDB_BASE_URL }}
           username: ${{ secrets.NDB_USERNAME }}
           password: ${{ secrets.NDB_PASSWORD }}
-          operation_id: b43b093c-37fc-4044-a54c-1627602cd068 # steps.create_clone.outputs.operationId
+          operation_id: ${{ fromJson(steps.create_clone.outputs.result).operationId }}
           target_status: '5' # 5 = Completed
           max_attempts: '60' # Try up to 60 times
           interval_ms: '30000' # Wait 30 seconds between attempts
