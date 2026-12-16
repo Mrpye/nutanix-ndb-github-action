@@ -418,15 +418,15 @@ var __webpack_exports__ = {};
  */
 
 
-const core = __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
+
 // ============================================================================
 // ACTION INPUTS - read from environment variables set by GitHub Actions
 // ============================================================================
 
-function getInput(name) {
-  const envVar = `INPUT_${name.toUpperCase().replace(/-/g, "_")}`;
-  return process.env[envVar] || "";
-}
+// function getInput(name) {
+//   const envVar = `INPUT_${name.toUpperCase().replace(/-/g, "_")}`;
+//   return process.env[envVar] || "";
+// }
 
 function setOutput(name, value) {
   // In GitHub Actions, outputs are written to stdout in format: ::set-output name=<name>::<value>
@@ -465,7 +465,7 @@ function sleep(ms) {
 }
 
 // Poll operation endpoint
-async function waitForOperation(options) {
+async function waitForOperation(core, options) {
   const {
     operationId,
     baseUrl,
@@ -586,7 +586,7 @@ async function waitForOperation(options) {
   let attempts = 0;
   let lastResponse = null;
   let lastError = null;
-  const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
+
   for (;;) {
     attempts++;
 
@@ -661,7 +661,7 @@ async function waitForOperation(options) {
 async function run() {
   try {
     // Get inputs from GitHub Actions
-
+    const core = await __nccwpck_require__.e(/* import() */ 421).then(__nccwpck_require__.bind(__nccwpck_require__, 6421));
     const baseUrl = core.getInput("base_url");
     const username = core.getInput("username");
     const password = core.getInput("password");
@@ -673,26 +673,28 @@ async function run() {
     const ignoreSslErrors = core.getInput("ignore_ssl_errors") === "true";
 
     // Mask secrets from logs
-    if (password) setSecret(password);
-    if (authorization) setSecret(authorization);
+    if (password) core.setSecret(password);
+    if (authorization) core.setSecret(authorization);
 
     // Validate required inputs
     if (!operationId) {
-      return setFailed("Input 'operation_id' is required");
+      return core.setFailed("Input 'operation_id' is required");
     }
     if (!baseUrl) {
-      return setFailed("Input 'base_url' is required");
+      return core.setFailed("Input 'base_url' is required");
     }
 
     // Log what we're doing (without sensitive data)
-    info(`⏳ Polling for operation: ${operationId}`);
-    info(`   Base URL: ${baseUrl}`);
-    info(`   Target status: ${targetStatus}`);
-    info(`   Max attempts: ${maxAttempts === 0 ? "unlimited" : maxAttempts}`);
-    info(`   Interval: ${intervalMs}ms`);
+    core.info(`⏳ Polling for operation: ${operationId}`);
+    core.info(`   Base URL: ${baseUrl}`);
+    core.info(`   Target status: ${targetStatus}`);
+    core.info(
+      `   Max attempts: ${maxAttempts === 0 ? "unlimited" : maxAttempts}`,
+    );
+    core.info(`   Interval: ${intervalMs}ms`);
 
     // Call the polling utility
-    const result = await waitForOperation({
+    const result = await waitForOperation(core, {
       operationId,
       baseUrl,
       username: username || undefined,
@@ -705,32 +707,32 @@ async function run() {
     });
 
     // Set output values
-    setOutput("status", result.status);
-    setOutput("completed", result.completed);
-    setOutput("attempts", result.attempts);
-    setOutput("reason", result.reason);
+    core.setOutput("status", result.status);
+    core.setOutput("completed", result.completed);
+    core.setOutput("attempts", result.attempts);
+    core.setOutput("reason", result.reason);
 
     // Log result
     if (result.completed) {
-      info(`✅ Operation completed successfully`);
-      info(`   Status: ${result.status}`);
-      info(`   Attempts: ${result.attempts}`);
+      core.info(`✅ Operation completed successfully`);
+      core.info(`   Status: ${result.status}`);
+      core.info(`   Attempts: ${result.attempts}`);
     } else {
-      warning(`⚠️ Operation did not complete`);
-      warning(`   Reason: ${result.reason}`);
-      warning(`   Last status: ${result.status}`);
-      warning(`   Attempts: ${result.attempts}`);
+      core.warning(`⚠️ Operation did not complete`);
+      core.warning(`   Reason: ${result.reason}`);
+      core.warning(`   Last status: ${result.status}`);
+      core.warning(`   Attempts: ${result.attempts}`);
 
       // Fail the action if operation didn't complete
-      return setFailed(
+      return core.setFailed(
         `Operation did not reach target status after ${result.attempts} attempts. ` +
           `Last status was ${result.status}. Reason: ${result.reason}`,
       );
     }
 
-    info("✨ Wait for operation completed successfully");
+    core.info("✨ Wait for operation completed successfully");
   } catch (error) {
-    setFailed(`Action failed: ${error.message}`);
+    core.setFailed(`Action failed: ${error.message}`);
   }
 }
 

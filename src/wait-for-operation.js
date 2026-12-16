@@ -1,4 +1,4 @@
-const core = import("@actions/core");
+const core = require("@actions/core");
 /**
  * Utility to poll an operation endpoint until a desired status is reached
  * or the retry limit is exceeded.
