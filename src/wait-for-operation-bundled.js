@@ -5,7 +5,7 @@
  */
 
 "use strict";
-
+const core = import("@actions/core");
 // ============================================================================
 // ACTION INPUTS - read from environment variables set by GitHub Actions
 // ============================================================================
@@ -173,7 +173,7 @@ async function waitForOperation(options) {
   let attempts = 0;
   let lastResponse = null;
   let lastError = null;
-
+  const core = await import("@actions/core");
   for (;;) {
     attempts++;
 
@@ -248,15 +248,16 @@ async function waitForOperation(options) {
 async function run() {
   try {
     // Get inputs from GitHub Actions
-    const baseUrl = getInput("base_url");
-    const username = getInput("username");
-    const password = getInput("password");
-    const authorization = getInput("authorization");
-    const operationId = getInput("operation_id");
-    const targetStatus = parseInt(getInput("target_status") || "5", 10);
-    const maxAttempts = parseInt(getInput("max_attempts") || "10", 10);
-    const intervalMs = parseInt(getInput("interval_ms") || "10000", 10);
-    const ignoreSslErrors = getInput("ignore_ssl_errors") === "true";
+
+    const baseUrl = core.getInput("base_url");
+    const username = core.getInput("username");
+    const password = core.getInput("password");
+    const authorization = core.getInput("authorization");
+    const operationId = core.getInput("operation_id");
+    const targetStatus = parseInt(core.getInput("target_status") || "5", 10);
+    const maxAttempts = parseInt(core.getInput("max_attempts") || "10", 10);
+    const intervalMs = parseInt(core.getInput("interval_ms") || "10000", 10);
+    const ignoreSslErrors = core.getInput("ignore_ssl_errors") === "true";
 
     // Mask secrets from logs
     if (password) setSecret(password);

@@ -15,7 +15,7 @@
 
 "use strict";
 
-const core = require("@actions/core/lib/core.js");
+const core = import("@actions/core");
 const { waitForOperation } = require("./wait-for-operation.js");
 
 async function run() {

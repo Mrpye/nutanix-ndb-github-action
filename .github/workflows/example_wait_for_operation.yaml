@@ -25,7 +25,7 @@ jobs:
           path_parameters: '{"timemachine_id":"e10ce614-2c3c-4b83-bc24-554fc3f1a2cf"}'
           body: >-
             {
-              "name": "nutanix_catalogue_cmdb-instance_clone3",
+              "name": "nutanix_catalogue_cmdb-instance_clone6",
               "description": "Test Database from Clone",
               "createDbserver": true,
               "clustered": false,
@@ -42,7 +42,7 @@ jobs:
               "nodeCount": 1,
               "nodes": [
                 {
-                  "vmName": "nutanix_catalogue_cmdb_clone3",
+                  "vmName": "nutanix_catalogue_cmdb_clone6",
                   "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
                   "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
                   "newDbServerTimeZone": null,
@@ -53,7 +53,7 @@ jobs:
               "actionArguments": [
                 {
                   "name": "vm_name",
-                  "value": "nutanix_catalogue_cmdb_clone3"
+                  "value": "nutanix_catalogue_cmdb_clone6"
                 },
                 {
                   "name": "dbserver_description",
