@@ -21,6 +21,7 @@ jobs:
                   password: ${{ secrets.NDB_PASSWORD }}
                   namespace: 'time_machine'
                   operation: 'create_clone'
+                  ignore_ssl_errors: 'true'
                   path_parameters: '{"timemachine_id":"e10ce614-2c3c-4b83-bc24-554fc3f1a2cf"}'
                   body: >-
                       {
