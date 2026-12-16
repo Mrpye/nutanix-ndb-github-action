@@ -12,7 +12,7 @@ jobs:
 
     steps:
       # Step 1: Create the clone operation
-      - name: Create database clone
+      - name: Create db from time machine snapshot
         id: create_clone
         uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
         with:
@@ -42,7 +42,7 @@ jobs:
               "nodeCount": 1,
               "nodes": [
                 {
-                  "vmName": "nutanix_catalogue_cmdb_clone",
+                  "vmName": "nutanix_catalogue_cmdb_clone2",
                   "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
                   "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
                   "newDbServerTimeZone": null,
@@ -53,7 +53,7 @@ jobs:
               "actionArguments": [
                 {
                   "name": "vm_name",
-                  "value": "nutanix_catalogue_cmdb_clone"
+                  "value": "nutanix_catalogue_cmdb_clone2"
                 },
                 {
                   "name": "dbserver_description",
