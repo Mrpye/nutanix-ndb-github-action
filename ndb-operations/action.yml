@@ -88,4 +88,4 @@ outputs:
     description: JSON-encoded response from all operations other than database list.
 runs:
   using: node20
-  main: dist/index.js
+  main: ../dist/ndb-operations/index.js

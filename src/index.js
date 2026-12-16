@@ -207,8 +207,14 @@ async function createRequestOptions() {
     return fail(core, "The namespace input is not supported.");
   }
   const requestedOperation = input("operation") || "list";
-  if (namespaceInput === "database" && requestedOperation.startsWith("dbservers_")) {
-    return fail(core, "The operation input is not supported for the database namespace.");
+  if (
+    namespaceInput === "database" &&
+    requestedOperation.startsWith("dbservers_")
+  ) {
+    return fail(
+      core,
+      "The operation input is not supported for the database namespace.",
+    );
   }
   const operationName =
     namespace === "dbserver" && !requestedOperation.startsWith("dbservers_")
@@ -220,12 +226,27 @@ async function createRequestOptions() {
   if (!legacyOperation) {
     for (const name of ["database_id", "dbserver_id", ...queryInputs]) {
       if (input(name)) {
-        return fail(core, `The ${name} input is not supported for this operation; use path_parameters or query_parameters.`);
+        return fail(
+          core,
+          `The ${name} input is not supported for this operation; use path_parameters or query_parameters.`,
+        );
       }
     }
-    const request = createCatalogRequest(core, input, url, namespace, requestedOperation);
+    const request = createCatalogRequest(
+      core,
+      input,
+      url,
+      namespace,
+      requestedOperation,
+    );
     if (!request) return null;
-    const headers = createHeaders(core, request.body, authorization, username, password);
+    const headers = createHeaders(
+      core,
+      request.body,
+      authorization,
+      username,
+      password,
+    );
     if (request.clientTz) headers.client_tz = request.clientTz;
     return {
       url,
@@ -241,7 +262,11 @@ async function createRequestOptions() {
     };
   }
   for (const name of ["path_parameters", "query_parameters", "client_tz"]) {
-    if (input(name)) return fail(core, `The ${name} input is not supported for this operation.`);
+    if (input(name))
+      return fail(
+        core,
+        `The ${name} input is not supported for this operation.`,
+      );
   }
   if (!Object.hasOwn(operations, operationName)) {
     return fail(
@@ -281,9 +306,11 @@ async function createRequestOptions() {
     : operationName === "provision"
       ? "/provision"
       : "";
-  const path = operation.path || (operation.dbserverId
-    ? `/dbservers/${encodeURIComponent(dbserverId)}${operation.suffix || ""}`
-    : `/databases${suffix}`);
+  const path =
+    operation.path ||
+    (operation.dbserverId
+      ? `/dbservers/${encodeURIComponent(dbserverId)}${operation.suffix || ""}`
+      : `/databases${suffix}`);
   url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
   for (const name of queryInputs) {
     const value = input(name);
@@ -311,8 +338,14 @@ async function createRequestOptions() {
       operationName === "dbservers_get" &&
       name === "value_type" &&
       ![
-        "id", "ip", "name", "vm-cluster-name", "vm-cluster-uuid",
-        "dbserver-cluster-id", "nx-cluster-id", "fqdn",
+        "id",
+        "ip",
+        "name",
+        "vm-cluster-name",
+        "vm-cluster-uuid",
+        "dbserver-cluster-id",
+        "nx-cluster-id",
+        "fqdn",
       ].includes(value)
     ) {
       return fail(core, "The value_type input is not valid for dbservers_get.");
@@ -341,7 +374,10 @@ async function createRequestOptions() {
         !["dbservers_register", "dbservers_patch"].includes(operationName)) ||
       (parsed !== null && (typeof parsed !== "object" || Array.isArray(parsed)))
     ) {
-      return fail(core, "The body input must be a valid JSON object, or null when supported.");
+      return fail(
+        core,
+        "The body input must be a valid JSON object, or null when supported.",
+      );
     }
     body = JSON.stringify(parsed);
   }
@@ -395,9 +431,11 @@ async function fetchDatabases({
       url,
       { method, headers, signal, ...tlsOptions },
       (response) => {
-        if (generic
-          ? response.statusCode < 200 || response.statusCode >= 300
-          : response.statusCode !== 200) {
+        if (
+          generic
+            ? response.statusCode < 200 || response.statusCode >= 300
+            : response.statusCode !== 200
+        ) {
           response.resume();
           failRequest(`NDB returned HTTP ${response.statusCode}.`);
           return;
@@ -426,7 +464,10 @@ async function fetchDatabases({
                 value = JSON.parse(text);
               } catch {
                 const contentType = response.headers["content-type"] || "";
-                if (responseType !== "any" || /(?:application\/json|\+json)(?:\s*;|$)/i.test(contentType)) {
+                if (
+                  responseType !== "any" ||
+                  /(?:application\/json|\+json)(?:\s*;|$)/i.test(contentType)
+                ) {
                   failRequest("NDB returned invalid JSON.");
                   return;
                 }
@@ -438,7 +479,9 @@ async function fetchDatabases({
               (responseType === "object" &&
                 (!value || typeof value !== "object" || Array.isArray(value)))
             ) {
-              failRequest(`NDB returned JSON that is not ${responseType === "array" ? "an array" : "an object"}.`);
+              failRequest(
+                `NDB returned JSON that is not ${responseType === "array" ? "an array" : "an object"}.`,
+              );
               return;
             }
             if (!settled) {
@@ -466,7 +509,8 @@ async function fetchDatabases({
             return;
           }
           if (
-            operation !== "list" && operation !== "dbservers_list" &&
+            operation !== "list" &&
+            operation !== "dbservers_list" &&
             (!databases ||
               typeof databases !== "object" ||
               Array.isArray(databases))
@@ -506,9 +550,11 @@ async function main() {
     core.debug("Validating NDB action inputs.");
     const options = await createRequestOptions();
     if (!options) return;
-    const resource = options.generic ? options.namespace : options.operation.startsWith("dbservers_")
-      ? "database server"
-      : "database";
+    const resource = options.generic
+      ? options.namespace
+      : options.operation.startsWith("dbservers_")
+        ? "database server"
+        : "database";
     core.info(`Running NDB ${resource} ${options.operation} operation.`);
     const result = await fetchDatabases(options);
     if (result === null) return;

@@ -1,6 +1,6 @@
 /**
  * GitHub Action entrypoint for waiting on Nutanix NDB operations
- * 
+ *
  * Usage in workflow:
  * - name: Wait for operation
  *   uses: Mrpye/nutanix-ndb-github-action/wait-for-operation@main
@@ -15,8 +15,8 @@
 
 "use strict";
 
-const core = require("@actions/core");
-const { waitForOperation } = require("./wait-for-operation");
+const core = require("@actions/core/lib/core.js");
+const { waitForOperation } = require("./wait-for-operation.js");
 
 async function run() {
   try {
@@ -47,7 +47,9 @@ async function run() {
     core.info(`⏳ Polling for operation: ${operationId}`);
     core.info(`   Base URL: ${baseUrl}`);
     core.info(`   Target status: ${targetStatus}`);
-    core.info(`   Max attempts: ${maxAttempts === 0 ? "unlimited" : maxAttempts}`);
+    core.info(
+      `   Max attempts: ${maxAttempts === 0 ? "unlimited" : maxAttempts}`,
+    );
     core.info(`   Interval: ${intervalMs}ms`);
 
     // Call the polling utility
@@ -83,7 +85,7 @@ async function run() {
       // Fail the action if operation didn't complete
       return core.setFailed(
         `Operation did not reach target status after ${result.attempts} attempts. ` +
-        `Last status was ${result.status}. Reason: ${result.reason}`
+          `Last status was ${result.status}. Reason: ${result.reason}`,
       );
     }
 

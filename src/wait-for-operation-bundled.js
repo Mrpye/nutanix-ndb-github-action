@@ -1,34 +1,57 @@
 /**
- * Utility to poll an operation endpoint until a desired status is reached
- * or the retry limit is exceeded.
+ * Build wrapper for GitHub Action - Wait for Operation
+ * This is a fully self-contained version that doesn't require external @actions/core
+ * to avoid bundling issues with ncc
  */
 
-/**
- * Sleep for a specified duration in milliseconds.
- * @param {number} ms Duration in milliseconds.
- * @returns {Promise<void>}
- */
+"use strict";
+
+// ============================================================================
+// ACTION INPUTS - read from environment variables set by GitHub Actions
+// ============================================================================
+
+function getInput(name) {
+  const envVar = `INPUT_${name.toUpperCase().replace(/-/g, "_")}`;
+  return process.env[envVar] || "";
+}
+
+function setOutput(name, value) {
+  // In GitHub Actions, outputs are written to stdout in format: ::set-output name=<name>::<value>
+  // For newer GitHub Actions runner, use: 
+  console.log(`::set-output name=${name}::${value}`);
+}
+
+function setSecret(value) {
+  // Mask a secret in logs
+  console.log(`::add-mask::${value}`);
+}
+
+function info(message) {
+  console.log(message);
+}
+
+function warning(message) {
+  console.log(`::warning::${message}`);
+}
+
+function setFailed(message) {
+  console.log(`::error::${message}`);
+  process.exit(1);
+}
+
+// ============================================================================
+// CORE POLLING LOGIC
+// ============================================================================
+
+const http = require("node:http");
+const https = require("node:https");
+
+// Sleep function
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Poll an operation endpoint until status is 5 (or other target) or retry limit is exceeded.
- * 
- * @param {object} options Configuration options
- * @param {string} options.operationId The operation ID to poll
- * @param {string} options.baseUrl Base URL of the NDB instance
- * @param {string} [options.authorization] Bearer token for authentication
- * @param {string} [options.username] Username for Basic auth
- * @param {string} [options.password] Password for Basic auth
- * @param {number} [options.targetStatus=5] Target status to wait for (default: 5 = completed)
- * @param {number} [options.maxAttempts=10] Maximum number of polling attempts (0 = unlimited)
- * @param {number} [options.intervalMs=10000] Milliseconds between polls (default: 10 seconds)
- * @param {boolean} [options.ignoreSslErrors=false] Whether to ignore SSL certificate validation
- * @param {object} [options.httpModule] The HTTP module to use (http or https) - auto-detected if not provided
- * @returns {Promise<object>} Object with { status, response, attempts, completed, reason }
- * @throws {Error} If the request fails or input validation fails
- */
+// Poll operation endpoint
 async function waitForOperation(options) {
   const {
     operationId,
@@ -81,7 +104,7 @@ async function waitForOperation(options) {
   }
 
   // Determine HTTP module
-  const httpModule = customHttpModule || (url.protocol === "https:" ? require("node:https") : require("node:http"));
+  const httpModule = customHttpModule || (url.protocol === "https:" ? https : http);
 
   // Construct the operation endpoint URL
   const operationUrl = new URL(`/era/v0.9/operations/${operationId}`, url);
@@ -118,8 +141,8 @@ async function waitForOperation(options) {
           if (response.statusCode < 200 || response.statusCode >= 300) {
             reject(
               new Error(
-                `HTTP ${response.statusCode}: Failed to fetch operation status`,
-              ),
+                `HTTP ${response.statusCode}: Failed to fetch operation status`
+              )
             );
             return;
           }
@@ -193,7 +216,7 @@ async function waitForOperation(options) {
       // Check if we've exhausted retries
       if (maxAttempts > 0 && attempts >= maxAttempts) {
         throw new Error(
-          `Failed to poll operation after ${attempts} attempts: ${error.message}`,
+          `Failed to poll operation after ${attempts} attempts: ${error.message}`
         );
       }
 
@@ -203,4 +226,84 @@ async function waitForOperation(options) {
   }
 }
 
-module.exports = { waitForOperation, sleep };
+// ============================================================================
+// MAIN ACTION ENTRY POINT
+// ============================================================================
+
+async function run() {
+  try {
+    // Get inputs from GitHub Actions
+    const baseUrl = getInput("base_url");
+    const username = getInput("username");
+    const password = getInput("password");
+    const authorization = getInput("authorization");
+    const operationId = getInput("operation_id");
+    const targetStatus = parseInt(getInput("target_status") || "5", 10);
+    const maxAttempts = parseInt(getInput("max_attempts") || "10", 10);
+    const intervalMs = parseInt(getInput("interval_ms") || "10000", 10);
+    const ignoreSslErrors = getInput("ignore_ssl_errors") === "true";
+
+    // Mask secrets from logs
+    if (password) setSecret(password);
+    if (authorization) setSecret(authorization);
+
+    // Validate required inputs
+    if (!operationId) {
+      return setFailed("Input 'operation_id' is required");
+    }
+    if (!baseUrl) {
+      return setFailed("Input 'base_url' is required");
+    }
+
+    // Log what we're doing (without sensitive data)
+    info(`⏳ Polling for operation: ${operationId}`);
+    info(`   Base URL: ${baseUrl}`);
+    info(`   Target status: ${targetStatus}`);
+    info(`   Max attempts: ${maxAttempts === 0 ? "unlimited" : maxAttempts}`);
+    info(`   Interval: ${intervalMs}ms`);
+
+    // Call the polling utility
+    const result = await waitForOperation({
+      operationId,
+      baseUrl,
+      username: username || undefined,
+      password: password || undefined,
+      authorization: authorization || undefined,
+      targetStatus,
+      maxAttempts,
+      intervalMs,
+      ignoreSslErrors,
+    });
+
+    // Set output values
+    setOutput("status", result.status);
+    setOutput("completed", result.completed);
+    setOutput("attempts", result.attempts);
+    setOutput("reason", result.reason);
+
+    // Log result
+    if (result.completed) {
+      info(`✅ Operation completed successfully`);
+      info(`   Status: ${result.status}`);
+      info(`   Attempts: ${result.attempts}`);
+    } else {
+      warning(`⚠️ Operation did not complete`);
+      warning(`   Reason: ${result.reason}`);
+      warning(`   Last status: ${result.status}`);
+      warning(`   Attempts: ${result.attempts}`);
+
+      // Fail the action if operation didn't complete
+      return setFailed(
+        `Operation did not reach target status after ${result.attempts} attempts. ` +
+        `Last status was ${result.status}. Reason: ${result.reason}`
+      );
+    }
+
+    info("✨ Wait for operation completed successfully");
+  } catch (error) {
+    setFailed(`Action failed: ${error.message}`);
+  }
+}
+
+run();
+
