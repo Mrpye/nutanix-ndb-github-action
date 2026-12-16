@@ -17,9 +17,6 @@ inputs:
   dbserver_id:
     description: Database server ID or lookup value for dbserver get, update, deregister, or patch.
     required: false
-  timemachine_id:
-    description: Time machine ID or lookup value for time machine operations.
-    required: false
   path_parameters:
     description: JSON object containing Swagger path parameters for catalog operations.
     required: false
