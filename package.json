@@ -6,8 +6,8 @@
   "scripts": {
     "test": "node --test",
     "build": "ncc build index.js -o dist && ncc build wait-for-operation-action.js -o dist",
-    "build-ndb-wait": "ncc build src/index.js -o dist/ndb-wait",
-    "build-ndb-operations": "ncc build src/wait-for-operation-bundled.js -o dist/ndb-operations",
+    "build-ndb-wait": "ncc build src/wait-for-operation-bundled.js -o dist/ndb-wait",
+    "build-ndb-operations": "ncc build src/index.js -o dist/ndb-operations",
     "bundle": "npm run build-ndb-wait && npm run build-ndb-operations"
   },
   "repository": {

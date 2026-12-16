@@ -74,7 +74,7 @@ jobs:
       # Step 3: Wait for the operation to complete
       - name: Wait for operation to complete
         id: wait_operation
-        uses: Mrpye/nutanix-ndb-github-action/wait-for-operation@main
+        uses: Mrpye/nutanix-ndb-github-action/ndb-wait@main
         with:
           base_url: ${{ vars.NDB_BASE_URL }}
           username: ${{ secrets.NDB_USERNAME }}
