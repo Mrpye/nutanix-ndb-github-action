@@ -71,8 +71,10 @@ jobs:
               "databaseParameterProfileId": "6cd69204-e840-4f18-a054-8de60800dc66"
             }
 
-      - name: Create annotation for build error
+      - name: Display operation ID
         run: echo "${{ fromJson(steps.create_clone.outputs.result).operationId }}"
+      - name: Display entityId ID
+        run: echo "${{ fromJson(steps.create_clone.outputs.result).entityId }}"
 
       # Step 3: Wait for the operation to complete
       - name: Wait for operation to complete
@@ -88,8 +90,34 @@ jobs:
           interval_ms: '120000' # Wait 2 minutes between attempts
           ignore_ssl_errors: 'true'
 
-      # Step 4: Use the results
-      - name: Check operation results
+      # Step 4: Get the database server clone details
+      - name: Get the database server clone details
+        id: get_clone
+        uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
+        with:
+          base_url: ${{ vars.NDB_BASE_URL }}
+          username: ${{ secrets.NDB_USERNAME }}
+          password: ${{ secrets.NDB_PASSWORD }}
+          namespace: 'clone'
+          operation: 'get'
+          path_parameters: '{"clone_id":"${{ fromJson(steps.create_clone.outputs.result).entityId }}"}'
+          ignore_ssl_errors: 'true'
+
+      # Step 5: Get the database clone details
+      - name: Get the database clone details
+        id: get_database_clone
+        uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
+        with:
+          base_url: ${{ vars.NDB_BASE_URL }}
+          username: ${{ secrets.NDB_USERNAME }}
+          password: ${{ secrets.NDB_PASSWORD }}
+          namespace: 'dbserver'
+          operation: 'get'
+          path_parameters: '{"dbserver_id":"${{ fromJson(steps.create_clone.outputs.result).databaseNodes[0].dbserverId }}"}'
+          ignore_ssl_errors: 'true'
+
+      # Step 6: Use the clone details results
+      - name: Check operation results (Step 6)
         run: |
           echo "✅ Operation completed!"
           echo "Status: ${{ steps.wait_operation.outputs.status }}"
@@ -102,8 +130,9 @@ jobs:
             exit 1
           fi
 
-      # Step 5: Continue with next steps if needed
+      # Step 7: Continue with next steps if needed
       - name: Next step (database is ready)
         run: |
           echo "🎉 Database clone is ready for use!"
           echo "You can now connect to the cloned database"
+          echo "the ip address of the cloned database server is ${{ fromJson(steps.get_database_clone.outputs.result).ipAddresses[0] }}"
