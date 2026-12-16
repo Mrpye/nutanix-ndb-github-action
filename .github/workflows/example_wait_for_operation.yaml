@@ -92,7 +92,7 @@ jobs:
           ignore_ssl_errors: 'true'
 
       # Step 4: Get the database server clone details
-      - name: Get the database server clone details
+      - name: Get the clone details
         id: get_clone
         uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
         with:
