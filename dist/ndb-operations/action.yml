@@ -1,0 +1,91 @@
+name: NDB API
+description: Manage Nutanix NDB resources.
+inputs:
+  base_url:
+    description: NDB API base URL, including any API path prefix.
+    required: true
+  namespace:
+    description: Resource namespace, such as database, dbserver, clone, or profile; defaults to database.
+    required: false
+  operation:
+    description: Operation within the namespace; see operations.json for the complete list.
+    required: false
+    default: list
+  database_id:
+    description: Database ID or lookup value for get, update, or deregister.
+    required: false
+  dbserver_id:
+    description: Database server ID or lookup value for dbserver get, update, deregister, or patch.
+    required: false
+  path_parameters:
+    description: JSON object containing Swagger path parameters for catalog operations.
+    required: false
+  query_parameters:
+    description: JSON object containing Swagger query parameters for catalog operations.
+    required: false
+  client_tz:
+    description: Optional client_tz header for catalog operations that support it.
+    required: false
+  body:
+    description: JSON request body for operations that accept one.
+    required: false
+  username:
+    description: Username for HTTP Basic authentication.
+    required: false
+  password:
+    description: Password for HTTP Basic authentication.
+    required: false
+  authorization:
+    description: Complete Authorization header value, for example Bearer followed by a token.
+    required: false
+  ignore_ssl_errors:
+    description: Ignore TLS certificate validation errors for HTTPS requests (true or false). Use only with trusted servers.
+    required: false
+    default: 'false'
+  value_type:
+    description: Filter type, such as id, name, or database-name.
+    required: false
+  value:
+    description: Value corresponding to value_type.
+    required: false
+  detailed:
+    description: Load entities with entire details (true or false).
+    required: false
+  load_dbserver_cluster:
+    description: Load cluster information (true or false).
+    required: false
+  load_databases:
+    description: Load databases for database server list or get (true or false).
+    required: false
+  load_clones:
+    description: Load clones for database server list or get (true or false).
+    required: false
+  load_metrics:
+    description: Load metrics for database server list or get (true or false).
+    required: false
+  curator:
+    description: Include matching database servers regardless of status when getting one (true or false).
+    required: false
+  order_by_dbserver_cluster:
+    description: Order by database server cluster (true or false).
+    required: false
+  order_by_dbserver_logical_cluster:
+    description: Order by database server logical cluster (true or false).
+    required: false
+  time_zone:
+    description: Time zone for the response.
+    required: false
+  set_lcm_config:
+    description: Set lifecycle management configuration when updating (true or false).
+    required: false
+  unset_lcm_config:
+    description: Unset lifecycle management configuration when updating (true or false).
+    required: false
+outputs:
+  databases:
+    description: JSON array returned by the database list operation.
+  result:
+    description: JSON-encoded response from all operations other than database list.
+runs:
+  using: node20
+  main: ../dist/ndb-operations/index.js

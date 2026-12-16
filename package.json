@@ -1,13 +1,12 @@
 {
   "name": "nutanix-ndb-github-action",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Nutanix NDB GitHub Action",
   "scripts": {
     "test": "node --test",
     "build": "ncc build index.js -o dist && ncc build wait-for-operation-action.js -o dist",
-    "build-ndb-wait": "ncc build src/wait-for-operation-bundled.js -o dist/ndb-wait",
-    "build-ndb-operations": "ncc build src/index.js -o dist/ndb-operations",
+    "build-ndb-wait": "ncc build src/wait-for-operation-bundled.js -o dist/ndb-wait && copyfiles ndb-wait/action.yml dist",
+    "build-ndb-operations": "ncc build src/index.js -o dist/ndb-operations  && copyfiles ndb-operations/action.yml dist",
     "bundle": "npm run build-ndb-wait && npm run build-ndb-operations"
   },
   "repository": {
@@ -26,6 +25,7 @@
     "@actions/core": "^3.0.1"
   },
   "devDependencies": {
-    "@vercel/ncc": "^0.38.4"
+    "@vercel/ncc": "^0.38.4",
+    "copyfiles": "^2.4.1"
   }
 }

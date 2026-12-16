@@ -14,7 +14,7 @@ jobs:
       # Step 1: Create the clone operation
       - name: Create database clone
         id: create_clone
-        uses: Mrpye/nutanix-ndb-github-action@main
+        uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
         with:
           base_url: ${{ vars.NDB_BASE_URL }}
           username: ${{ secrets.NDB_USERNAME }}
