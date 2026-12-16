@@ -114,7 +114,7 @@ jobs:
           password: ${{ secrets.NDB_PASSWORD }}
           namespace: 'dbserver'
           operation: 'get'
-          path_parameters: '{"dbserver_id":"${{ fromJson(steps.create_clone.outputs.result).databaseNodes[0].dbserverId }}"}'
+          dbserver_id: '${{ fromJson(steps.create_clone.outputs.result).databaseNodes[0].dbserverId }}'
           ignore_ssl_errors: 'true'
 
       # Step 6: Use the clone details results
