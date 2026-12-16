@@ -1,0 +1,106 @@
+name: Nutanix NDB Clone with Operation Wait
+
+on:
+  push:
+    branches:
+      - 'run'
+
+jobs:
+  clone-and-wait:
+    runs-on: ubuntu-latest
+    name: Clone Database and Wait for Operation
+
+    steps:
+      # Step 1: Create the clone operation
+      - name: Create database clone
+        id: create_clone
+        uses: Mrpye/nutanix-ndb-github-action@main
+        with:
+          base_url: ${{ vars.NDB_BASE_URL }}
+          username: ${{ secrets.NDB_USERNAME }}
+          password: ${{ secrets.NDB_PASSWORD }}
+          namespace: 'time_machine'
+          operation: 'create_clone'
+          ignore_ssl_errors: 'true'
+          path_parameters: '{"timemachine_id":"e10ce614-2c3c-4b83-bc24-554fc3f1a2cf"}'
+          body: >-
+            {
+              "name": "nutanix_catalogue_cmdb-instance_clone",
+              "description": "Test Database from Clone",
+              "createDbserver": true,
+              "clustered": false,
+              "nxClusterId": "ecab817f-490a-41e1-8d7d-c1355cbc97fa",
+              "sshPublicKey": "${{ secrets.SSH_PUBLIC_KEY }}",
+              "dbserverId": null,
+              "dbserverClusterId": null,
+              "dbserverLogicalClusterId": null,
+              "timeMachineId": "e10ce614-2c3c-4b83-bc24-554fc3f1a2cf",
+              "snapshotId": "33c68ab8-3d3b-4a21-bef7-b3cadbd8f772",
+              "userPitrTimestamp": null,
+              "timeZone": "Europe/London",
+              "latestSnapshot": false,
+              "nodeCount": 1,
+              "nodes": [
+                {
+                  "vmName": "nutanix_catalogue_cmdb_clone",
+                  "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
+                  "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
+                  "newDbServerTimeZone": null,
+                  "nxClusterId": "ecab817f-490a-41e1-8d7d-c1355cbc97fa",
+                  "properties": []
+                }
+              ],
+              "actionArguments": [
+                {
+                  "name": "vm_name",
+                  "value": "nutanix_catalogue_cmdb_clone"
+                },
+                {
+                  "name": "dbserver_description",
+                  "value": "Clone For Testing"
+                },
+                {
+                  "name": "db_password",
+                  "value": "${{ secrets.DB_PASSWORD }}"
+                }
+              ],
+              "tags": [],
+              "vmPassword": "${{ secrets.DB_PASSWORD }}",
+              "computeProfileId": "1d4d95d3-1d1f-48e4-9910-581d3d0478ba",
+              "networkProfileId": "963df538-5ea0-4444-8678-12c90578ff86",
+              "databaseParameterProfileId": "6cd69204-e840-4f18-a054-8de60800dc66"
+            }
+
+      # Step 3: Wait for the operation to complete
+      - name: Wait for operation to complete
+        id: wait_operation
+        uses: Mrpye/nutanix-ndb-github-action/wait-for-operation@main
+        with:
+          base_url: ${{ vars.NDB_BASE_URL }}
+          username: ${{ secrets.NDB_USERNAME }}
+          password: ${{ secrets.NDB_PASSWORD }}
+          operation_id: ${{ steps.create_clone.outputs.operationId }}
+          target_status: '5' # 5 = Completed
+          max_attempts: '60' # Try up to 60 times
+          interval_ms: '30000' # Wait 30 seconds between attempts
+          ignore_ssl_errors: 'true'
+
+      # Step 4: Use the results
+      - name: Check operation results
+        run: |
+          echo "✅ Operation completed!"
+          echo "Status: ${{ steps.wait_operation.outputs.status }}"
+          echo "Completed: ${{ steps.wait_operation.outputs.completed }}"
+          echo "Attempts: ${{ steps.wait_operation.outputs.attempts }}"
+          echo "Reason: ${{ steps.wait_operation.outputs.reason }}"
+
+          if [ "${{ steps.wait_operation.outputs.completed }}" == "false" ]; then
+            echo "⚠️ Operation did not complete"
+            exit 1
+          fi
+
+      # Step 5: Continue with next steps if needed
+      - name: Next step (database is ready)
+        run: |
+          echo "🎉 Database clone is ready for use!"
+          echo "You can now connect to the cloned database"
