@@ -17,7 +17,7 @@ function getInput(name) {
 
 function setOutput(name, value) {
   // In GitHub Actions, outputs are written to stdout in format: ::set-output name=<name>::<value>
-  // For newer GitHub Actions runner, use: 
+  // For newer GitHub Actions runner, use:
   console.log(`::set-output name=${name}::${value}`);
 }
 
@@ -104,7 +104,8 @@ async function waitForOperation(options) {
   }
 
   // Determine HTTP module
-  const httpModule = customHttpModule || (url.protocol === "https:" ? https : http);
+  const httpModule =
+    customHttpModule || (url.protocol === "https:" ? https : http);
 
   // Construct the operation endpoint URL
   const operationUrl = new URL(`/era/v0.9/operations/${operationId}`, url);
@@ -130,31 +131,35 @@ async function waitForOperation(options) {
         rejectUnauthorized: !ignoreSslErrors,
       };
 
-      const request = httpModule.request(operationUrl, requestOptions, (response) => {
-        let data = "";
+      const request = httpModule.request(
+        operationUrl,
+        requestOptions,
+        (response) => {
+          let data = "";
 
-        response.on("data", (chunk) => {
-          data += chunk;
-        });
+          response.on("data", (chunk) => {
+            data += chunk;
+          });
 
-        response.on("end", () => {
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            reject(
-              new Error(
-                `HTTP ${response.statusCode}: Failed to fetch operation status`
-              )
-            );
-            return;
-          }
+          response.on("end", () => {
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+              reject(
+                new Error(
+                  `HTTP ${response.statusCode}: Failed to fetch operation status`,
+                ),
+              );
+              return;
+            }
 
-          try {
-            const parsed = JSON.parse(data);
-            resolve(parsed);
-          } catch (error) {
-            reject(new Error("Failed to parse response as JSON"));
-          }
-        });
-      });
+            try {
+              const parsed = JSON.parse(data);
+              resolve(parsed);
+            } catch (error) {
+              reject(new Error("Failed to parse response as JSON"));
+            }
+          });
+        },
+      );
 
       request.on("error", (error) => {
         reject(error);
@@ -178,14 +183,24 @@ async function waitForOperation(options) {
 
       // Extract status from response
       let currentStatus;
-      if (typeof response.status === "number" || typeof response.status === "string") {
+      if (
+        typeof response.status === "number" ||
+        typeof response.status === "string"
+      ) {
         currentStatus = Number(response.status);
-      } else if (response.operation && (typeof response.operation.status === "number" || typeof response.operation.status === "string")) {
+      } else if (
+        response.operation &&
+        (typeof response.operation.status === "number" ||
+          typeof response.operation.status === "string")
+      ) {
         currentStatus = Number(response.operation.status);
       } else {
         throw new Error("Response does not contain a status field");
       }
 
+      core.info(
+        `Current status: ${currentStatus}, attempts: ${attempts}, Sleep interval: ${intervalMs}ms`,
+      );
       // Check if we've reached the target status
       if (currentStatus === targetStatus) {
         return {
@@ -216,7 +231,7 @@ async function waitForOperation(options) {
       // Check if we've exhausted retries
       if (maxAttempts > 0 && attempts >= maxAttempts) {
         throw new Error(
-          `Failed to poll operation after ${attempts} attempts: ${error.message}`
+          `Failed to poll operation after ${attempts} attempts: ${error.message}`,
         );
       }
 
@@ -295,7 +310,7 @@ async function run() {
       // Fail the action if operation didn't complete
       return setFailed(
         `Operation did not reach target status after ${result.attempts} attempts. ` +
-        `Last status was ${result.status}. Reason: ${result.reason}`
+          `Last status was ${result.status}. Reason: ${result.reason}`,
       );
     }
 
@@ -306,4 +321,3 @@ async function run() {
 }
 
 run();
-

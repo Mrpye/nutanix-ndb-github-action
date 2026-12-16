@@ -19,7 +19,7 @@ jobs:
     #     steps:
     #         - name: Get NDB Databases
     #           id: list
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -44,7 +44,7 @@ jobs:
 
     # - name: Get a database
     #   id: get
-    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #   with:
     #       base_url: ${{ env.NDB_BASE_URL }}
     #       username: ${{ secrets.NDB_USERNAME }}
@@ -61,7 +61,7 @@ jobs:
 
     # - name: Provision a database
     #   id: provision
-    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #   env:
     #       NDB_BODY: ${{ secrets.NDB_PROVISION_BODY }}
     #   with:
@@ -76,7 +76,7 @@ jobs:
 
     # - name: Update a database
     #   id: update
-    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #   env:
     #       NDB_BODY: ${{ secrets.NDB_UPDATE_BODY }}
     #   with:
@@ -95,7 +95,7 @@ jobs:
 
     # - name: Deregister a database
     #   id: deregister
-    #   uses: Mrpye/nutanix-ndb-github-action@main
+    #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #   env:
     #       NDB_BODY: ${{ secrets.NDB_DEREGISTER_BODY }}
     #   with:
@@ -120,7 +120,7 @@ jobs:
         steps:
             - name: List database servers
               id: list
-              uses: Mrpye/nutanix-ndb-github-action@main
+              uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
               with:
                   base_url: ${{ env.NDB_BASE_URL }}
                   username: ${{ secrets.NDB_USERNAME }}
@@ -145,7 +145,7 @@ jobs:
 
             # - name: Get a database server
             #   id: get
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   with:
             #       base_url: ${{ env.NDB_BASE_URL }}
             #       username: ${{ secrets.NDB_USERNAME }}
@@ -165,7 +165,7 @@ jobs:
 
             # - name: Provision a database server
             #   id: provision
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   env:
             #       NDB_BODY: ${{ secrets.NDB_PROVISION_BODY }}
             #   with:
@@ -179,7 +179,7 @@ jobs:
 
             # - name: Register a database server
             #   id: register
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   env:
             #       NDB_BODY: ${{ secrets.NDB_REGISTER_BODY }}
             #   with:
@@ -194,7 +194,7 @@ jobs:
 
             # - name: Update a database server
             #   id: update
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   env:
             #       NDB_BODY: ${{ secrets.NDB_UPDATE_BODY }}
             #   with:
@@ -211,7 +211,7 @@ jobs:
 
             # - name: Deregister a database server
             #   id: deregister
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   env:
             #       NDB_BODY: ${{ secrets.NDB_DEREGISTER_BODY }}
             #   with:
@@ -226,7 +226,7 @@ jobs:
 
             # - name: Patch a database server
             #   id: patch
-            #   uses: Mrpye/nutanix-ndb-github-action@main
+            #   uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
             #   env:
             #       NDB_BODY: ${{ secrets.NDB_PATCH_BODY }}
             #   with:
@@ -253,7 +253,7 @@ jobs:
     #     steps:
     #         - name: List logs
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -268,7 +268,7 @@ jobs:
     #     steps:
     #         - name: List alerts
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -283,7 +283,7 @@ jobs:
     #     steps:
     #         - name: List clones
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -298,7 +298,7 @@ jobs:
     #     steps:
     #         - name: List clusters
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -313,7 +313,7 @@ jobs:
     #     steps:
     #         - name: List database server clusters
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -328,7 +328,7 @@ jobs:
     #     steps:
     #         - name: List operations
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -343,7 +343,7 @@ jobs:
     #     steps:
     #         - name: List profiles
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -358,7 +358,7 @@ jobs:
     #     steps:
     #         - name: List networks
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -373,7 +373,7 @@ jobs:
     #     steps:
     #         - name: List SLAs
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -388,7 +388,7 @@ jobs:
     #     steps:
     #         - name: List tags
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -403,7 +403,7 @@ jobs:
     #     steps:
     #         - name: List time machines
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
@@ -418,7 +418,7 @@ jobs:
     #     steps:
     #         - name: List snapshots
     #           id: ndb
-    #           uses: Mrpye/nutanix-ndb-github-action@main
+    #           uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
     #           with:
     #               base_url: ${{ env.NDB_BASE_URL }}
     #               username: ${{ secrets.NDB_USERNAME }}
