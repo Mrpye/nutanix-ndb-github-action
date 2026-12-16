@@ -14,7 +14,7 @@ function sleep(ms) {
 
 /**
  * Poll an operation endpoint until status is 5 (or other target) or retry limit is exceeded.
- * 
+ *
  * @param {object} options Configuration options
  * @param {string} options.operationId The operation ID to poll
  * @param {string} options.baseUrl Base URL of the NDB instance
@@ -81,7 +81,9 @@ async function waitForOperation(options) {
   }
 
   // Determine HTTP module
-  const httpModule = customHttpModule || (url.protocol === "https:" ? require("node:https") : require("node:http"));
+  const httpModule =
+    customHttpModule ||
+    (url.protocol === "https:" ? require("node:https") : require("node:http"));
 
   // Construct the operation endpoint URL
   const operationUrl = new URL(`/era/v0.9/operations/${operationId}`, url);
@@ -107,31 +109,35 @@ async function waitForOperation(options) {
         rejectUnauthorized: !ignoreSslErrors,
       };
 
-      const request = httpModule.request(operationUrl, requestOptions, (response) => {
-        let data = "";
+      const request = httpModule.request(
+        operationUrl,
+        requestOptions,
+        (response) => {
+          let data = "";
 
-        response.on("data", (chunk) => {
-          data += chunk;
-        });
+          response.on("data", (chunk) => {
+            data += chunk;
+          });
 
-        response.on("end", () => {
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            reject(
-              new Error(
-                `HTTP ${response.statusCode}: Failed to fetch operation status`,
-              ),
-            );
-            return;
-          }
+          response.on("end", () => {
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+              reject(
+                new Error(
+                  `HTTP ${response.statusCode}: Failed to fetch operation status`,
+                ),
+              );
+              return;
+            }
 
-          try {
-            const parsed = JSON.parse(data);
-            resolve(parsed);
-          } catch (error) {
-            reject(new Error("Failed to parse response as JSON"));
-          }
-        });
-      });
+            try {
+              const parsed = JSON.parse(data);
+              resolve(parsed);
+            } catch (error) {
+              reject(new Error("Failed to parse response as JSON"));
+            }
+          });
+        },
+      );
 
       request.on("error", (error) => {
         reject(error);
@@ -155,13 +161,24 @@ async function waitForOperation(options) {
 
       // Extract status from response
       let currentStatus;
-      if (typeof response.status === "number" || typeof response.status === "string") {
+      if (
+        typeof response.status === "number" ||
+        typeof response.status === "string"
+      ) {
         currentStatus = Number(response.status);
-      } else if (response.operation && (typeof response.operation.status === "number" || typeof response.operation.status === "string")) {
+      } else if (
+        response.operation &&
+        (typeof response.operation.status === "number" ||
+          typeof response.operation.status === "string")
+      ) {
         currentStatus = Number(response.operation.status);
       } else {
         throw new Error("Response does not contain a status field");
       }
+
+      core.info(
+        `Current status: ${currentStatus}, attempts: ${attempts}, Sleep interval: ${intervalMs}ms`,
+      );
 
       // Check if we've reached the target status
       if (currentStatus === targetStatus) {
