@@ -611,9 +611,7 @@ async function waitForOperation(core, options) {
         throw new Error("Response does not contain a status field");
       }
 
-      core.info(
-        `Current status: ${currentStatus}, attempts: ${attempts}, Sleep interval: ${intervalMs}ms`,
-      );
+      core.info(`⏳ Current status: ${currentStatus}, attempts: ${attempts}`);
       // Check if we've reached the target status
       if (currentStatus === targetStatus) {
         return {
