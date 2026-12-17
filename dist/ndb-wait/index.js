@@ -428,29 +428,29 @@ var __webpack_exports__ = {};
 //   return process.env[envVar] || "";
 // }
 
-function setOutput(name, value) {
-  // In GitHub Actions, outputs are written to stdout in format: ::set-output name=<name>::<value>
-  // For newer GitHub Actions runner, use:
-  console.log(`::set-output name=${name}::${value}`);
-}
+// function setOutput(name, value) {
+//   // In GitHub Actions, outputs are written to stdout in format: ::set-output name=<name>::<value>
+//   // For newer GitHub Actions runner, use:
+//   console.log(`::set-output name=${name}::${value}`);
+// }
 
 function setSecret(value) {
   // Mask a secret in logs
   console.log(`::add-mask::${value}`);
 }
 
-function info(message) {
-  console.log(message);
-}
+// function info(message) {
+//   console.log(message);
+// }
 
-function warning(message) {
-  console.log(`::warning::${message}`);
-}
+// function warning(message) {
+//   console.log(`::warning::${message}`);
+// }
 
-function setFailed(message) {
-  console.log(`::error::${message}`);
-  process.exit(1);
-}
+// function setFailed(message) {
+//   console.log(`::error::${message}`);
+//   process.exit(1);
+// }
 
 // ============================================================================
 // CORE POLLING LOGIC
@@ -566,6 +566,7 @@ async function waitForOperation(core, options) {
 
             try {
               const parsed = JSON.parse(data);
+              core.setOutput(JSON.stringify(parsed));
               resolve(parsed);
             } catch (error) {
               reject(new Error("Failed to parse response as JSON"));
@@ -612,12 +613,18 @@ async function waitForOperation(core, options) {
       }
 
       let percentage = 0;
+
       if (
-        response.operation &&
-        (typeof response.operation.percentageComplete === "number" ||
-          typeof response.operation.percentageComplete === "string")
+        typeof response.percentage_complete === "number" ||
+        typeof response.percentage_complete === "string"
       ) {
-        percentage = Number(response.operation.percentageComplete);
+        percentage = Number(response.percentage_complete);
+      } else if (
+        response.operation &&
+        (typeof response.operation.percentage_complete === "number" ||
+          typeof response.operation.percentage_complete === "string")
+      ) {
+        percentage = Number(response.operation.percentage_complete);
       }
 
       core.info(
