@@ -5,7 +5,7 @@ on:
     branches:
       - 'run'
 env:
-  NAME: nutanix_catalogue_cmdb-instance_clone1
+  NAME: nutanix_catalogue_cmdb-instance_clone2
 jobs:
   clone-and-wait:
     runs-on: ubuntu-latest
