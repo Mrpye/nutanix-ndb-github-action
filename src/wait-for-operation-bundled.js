@@ -215,9 +215,11 @@ async function waitForOperation(core, options) {
 
       // Debug: log what fields are in the response if percentage is not found
       if (percentage === null) {
-        core.debug(
+        core.info(
           `Response keys: ${Object.keys(response).join(", ")}${
-            response.operation ? ` | Operation keys: ${Object.keys(response.operation).join(", ")}` : ""
+            response.operation
+              ? ` | Operation keys: ${Object.keys(response.operation).join(", ")}`
+              : ""
           }`,
         );
       }
