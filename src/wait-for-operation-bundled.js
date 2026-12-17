@@ -199,12 +199,18 @@ async function waitForOperation(core, options) {
       }
 
       let percentage = 0;
+
       if (
-        response.operation &&
-        (typeof response.operation.percentageComplete === "number" ||
-          typeof response.operation.percentageComplete === "string")
+        typeof response.percentage_complete === "number" ||
+        typeof response.percentage_complete === "string"
       ) {
-        percentage = Number(response.operation.percentageComplete);
+        percentage = Number(response.percentage_complete);
+      } else if (
+        response.operation &&
+        (typeof response.operation.percentage_complete === "number" ||
+          typeof response.operation.percentage_complete === "string")
+      ) {
+        percentage = Number(response.operation.percentage_complete);
       }
 
       core.info(
