@@ -5,7 +5,7 @@ on:
     branches:
       - 'run'
 env:
-  NAME: nutanix_catalogue_cmdb-instance_clone10
+  NAME: nutanix_catalogue_cmdb-instance_clone11
 jobs:
   clone-and-wait:
     runs-on: ubuntu-latest
@@ -91,7 +91,21 @@ jobs:
           interval_ms: '120000' # Wait 2 minutes between attempts
           ignore_ssl_errors: 'true'
 
-      # Step 4: Get the database server clone details
+      # Step 4: Use the clone details results
+      - name: Check operation results (Step 4)
+        run: |
+          echo "✅ Operation completed!"
+          echo "Status: ${{ steps.wait_operation.outputs.status }}"
+          echo "Completed: ${{ steps.wait_operation.outputs.completed }}"
+          echo "Attempts: ${{ steps.wait_operation.outputs.attempts }}"
+          echo "Reason: ${{ steps.wait_operation.outputs.reason }}"
+
+          if [ "${{ steps.wait_operation.outputs.completed }}" == "false" ]; then
+            echo "⚠️ Operation did not complete"
+            exit 1
+          fi
+
+      # Step 5: Get the database server clone details
       - name: Get the clone details
         id: get_clone
         uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
@@ -104,7 +118,7 @@ jobs:
           path_parameters: '{"clone_id":"${{ fromJson(steps.create_clone.outputs.result).entityId }}"}'
           ignore_ssl_errors: 'true'
 
-      # Step 5: Get the database clone details
+      # Step 6: Get the database clone details
       - name: Get the database clone details
         id: get_database_clone
         uses: Mrpye/nutanix-ndb-github-action/ndb-operations@main
@@ -116,20 +130,6 @@ jobs:
           operation: 'get'
           dbserver_id: '${{ fromJson(steps.get_clone.outputs.result).databaseNodes[0].dbserverId }}'
           ignore_ssl_errors: 'true'
-
-      # Step 6: Use the clone details results
-      - name: Check operation results (Step 6)
-        run: |
-          echo "✅ Operation completed!"
-          echo "Status: ${{ steps.wait_operation.outputs.status }}"
-          echo "Completed: ${{ steps.wait_operation.outputs.completed }}"
-          echo "Attempts: ${{ steps.wait_operation.outputs.attempts }}"
-          echo "Reason: ${{ steps.wait_operation.outputs.reason }}"
-
-          if [ "${{ steps.wait_operation.outputs.completed }}" == "false" ]; then
-            echo "⚠️ Operation did not complete"
-            exit 1
-          fi
 
       # Step 7: Continue with next steps if needed
       - name: Next step (database is ready)
