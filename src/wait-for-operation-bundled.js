@@ -201,21 +201,21 @@ async function waitForOperation(core, options) {
       let percentage = null;
 
       if (
-        typeof response.percentage_complete === "number" ||
-        typeof response.percentage_complete === "string"
+        typeof response.percentageComplete === "number" ||
+        typeof response.percentageComplete === "string"
       ) {
-        percentage = Number(response.percentage_complete);
+        percentage = Number(response.percentageComplete);
       } else if (
         response.operation &&
-        (typeof response.operation.percentage_complete === "number" ||
-          typeof response.operation.percentage_complete === "string")
+        (typeof response.operation.percentageComplete === "number" ||
+          typeof response.operation.percentageComplete === "string")
       ) {
-        percentage = Number(response.operation.percentage_complete);
+        percentage = Number(response.operation.percentageComplete);
       }
 
       // Debug: log what fields are in the response if percentage is not found
       if (percentage === null) {
-        core.info(
+        core.debug(
           `Response keys: ${Object.keys(response).join(", ")}${
             response.operation
               ? ` | Operation keys: ${Object.keys(response.operation).join(", ")}`
