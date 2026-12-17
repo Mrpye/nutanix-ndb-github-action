@@ -177,8 +177,33 @@ async function waitForOperation(options) {
         throw new Error("Response does not contain a status field");
       }
 
+      let percentage = null;
+
+      if (
+        typeof response.percentage_complete === "number" ||
+        typeof response.percentage_complete === "string"
+      ) {
+        percentage = Number(response.percentage_complete);
+      } else if (
+        response.operation &&
+        (typeof response.operation.percentage_complete === "number" ||
+          typeof response.operation.percentage_complete === "string")
+      ) {
+        percentage = Number(response.operation.percentage_complete);
+      }
+
+      // Debug: log what fields are in the response if percentage is not found
+      if (percentage === null) {
+        core.debug(
+          `Response keys: ${Object.keys(response).join(", ")}${
+            response.operation ? ` | Operation keys: ${Object.keys(response.operation).join(", ")}` : ""
+          }`,
+        );
+      }
+
+      const percentageDisplay = percentage !== null ? `${percentage}%` : "N/A";
       core.info(
-        `Current status: ${currentStatus}, attempts: ${attempts}, Sleep interval: ${intervalMs}ms`,
+        `⏳ Current status: ${currentStatus}, attempts: ${attempts}, percentage: ${percentageDisplay}`,
       );
 
       // Check if we've reached the target status

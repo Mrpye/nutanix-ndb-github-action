@@ -153,7 +153,6 @@ async function waitForOperation(core, options) {
 
             try {
               const parsed = JSON.parse(data);
-              core.setOutput(JSON.stringify(parsed));
               resolve(parsed);
             } catch (error) {
               reject(new Error("Failed to parse response as JSON"));
@@ -199,7 +198,7 @@ async function waitForOperation(core, options) {
         throw new Error("Response does not contain a status field");
       }
 
-      let percentage = 0;
+      let percentage = null;
 
       if (
         typeof response.percentage_complete === "number" ||
@@ -214,8 +213,18 @@ async function waitForOperation(core, options) {
         percentage = Number(response.operation.percentage_complete);
       }
 
+      // Debug: log what fields are in the response if percentage is not found
+      if (percentage === null) {
+        core.debug(
+          `Response keys: ${Object.keys(response).join(", ")}${
+            response.operation ? ` | Operation keys: ${Object.keys(response.operation).join(", ")}` : ""
+          }`,
+        );
+      }
+
+      const percentageDisplay = percentage !== null ? `${percentage}%` : "N/A";
       core.info(
-        `⏳ Current status: ${currentStatus}, attempts: ${attempts}, percentage: ${percentage !== undefined ? percentage : "N/A"}`,
+        `⏳ Current status: ${currentStatus}, attempts: ${attempts}, percentage: ${percentageDisplay}`,
       );
       // Check if we've reached the target status
       if (currentStatus === targetStatus) {
